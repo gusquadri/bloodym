@@ -69,6 +69,7 @@ pub enum Msg {
     LyricsLoaded { result: LyricsResult },
     StreamResolved { track_idx: u32, video_id: str, info: StreamInfo },
     StreamFailed { track_idx: u32, reason: str },
+    SongGone { track_idx: u32, reason: str },
     PrefetchFailed(str),
     AudioError { take: u64, pos_ms: u64, detail: str },
     AudioTick { take: u64, status: PlayStatus, pos_ms: u64, dur_ms: u64 },
@@ -92,11 +93,12 @@ priv fn show_track(mut s: State, idx: u32, at_ms: u64) -> Option<str> {
     s.play.dur_ms = t.duration_ms
     s.play.trouble = ""
     s.play.retried = false
+    s.play.starved = false
     .Some(t.id.clone())
 }
 
 priv fn ask_about(mut s: State, vid: str) {
-    s.asks.push(.FetchNext { video_id: vid.clone() })
+    s.asks.push(.FetchNext { video_id: vid.clone(), radio: s.runs_out() })
     s.lyrics_loading = false
     request_lyrics(mut s, vid)
 }
@@ -105,6 +107,7 @@ priv fn play_url(mut s: State, url: str, user_agent: str) {
     begin_take(mut s)
     s.play.status = .Loading
     s.play.asked = false
+    s.play.skipped = 0
     s.orders.push(.PlayUrl { take: s.play.take, url: url.clone(), user_agent: user_agent.clone() })
     if s.play.pos_ms > 0 { s.orders.push(.SeekMs(s.play.pos_ms)) }
 }
@@ -243,6 +246,7 @@ priv fn step_queue(mut s: State, manual: bool, forward: bool) {
     } else {
         begin_take(mut s)
         s.play.asked = false
+        s.play.starved = s.queue.repeat == .Off
         s.play.status = .Stopped
         s.play.pos_ms = 0
         drop_stream(mut s)
@@ -299,7 +303,7 @@ priv fn activate_selected(mut s: State) {
 }
 
 priv fn play_single(mut s: State, idx: u32) {
-    s.lib.mix.queued = false
+    s.queue_from = ""
     s.queue.start([idx], 0)
     request_track_play(mut s, idx)
 }
@@ -307,15 +311,20 @@ priv fn play_single(mut s: State, idx: u32) {
 priv fn on_queue_ctl(mut s: State, move msg: Msg) {
     match move msg {
         .ToggleShuffle => s.queue.toggle_shuffle()
-        .CycleRepeat => s.queue.cycle_repeat()
+        .CycleRepeat => cycle_repeat(mut s)
         _ => {}
     }
     prefetch_upcoming(mut s)
 }
 
+priv fn cycle_repeat(mut s: State) {
+    s.queue.cycle_repeat()
+    if s.play.track is .Some(_) && s.runs_out() { s.asks.push(.FetchNext { video_id: s.now_id(), radio: true }) }
+}
+
 priv fn play_at_page_index(mut s: State, idx: u64) {
     play_list_at(mut s, s.visible_tracks(), idx)
-    s.lib.mix.queued = s.page == .Mix && !s.lib.mix.tracks.is_empty()
+    if s.page == .Mix && !s.lib.mix.tracks.is_empty() { s.queue_from = s.lib.mix.card.id.clone() }
 }
 
 priv fn on_likes_and_search(mut s: State, move msg: Msg) {
@@ -423,12 +432,17 @@ priv fn on_search_failed(mut s: State, query: str) {
 }
 
 priv fn on_next_loaded(mut s: State, video_id: str, move tracks: Vec<Track>) {
-    if video_id != s.now_id() || s.queue.repeat != .Off { return }
+    if video_id != s.now_id() || !s.runs_out() { return }
     let ids: Vec<u32> = []
     for t in move tracks { ids.push(s.lib.intern(move t)) }
     s.queue.append_radio(ids)
+    if s.play.starved && s.queue.lines() > 0 { return step_queue(mut s, true, true) }
     prefetch_upcoming(mut s)
 }
+
+priv const RADIO_AT: u64 = 5
+
+fn State.runs_out(s: State) -> bool { s.queue.repeat == .Off && s.queue.lines() < RADIO_AT }
 
 priv fn on_stream_resolved(mut s: State, video_id: str, move info: StreamInfo) {
     let ahead = video_id == s.prefetch_id
@@ -516,6 +530,16 @@ priv fn on_stream_failed(mut s: State, track_idx: u32, move reason: str) {
     prefetch_upcoming(mut s)
 }
 
+priv const SKIPS_MOST: u64 = 3
+
+priv fn on_song_gone(mut s: State, track_idx: u32, move reason: str) {
+    let stuck = s.play.skipped >= SKIPS_MOST || s.queue.lines() == 0
+    if stuck || s.play.track != .Some(track_idx) || !s.play.asked { return on_stream_failed(mut s, track_idx, move reason) }
+    s.play.skipped += 1
+    s.toast = "Skipped a song that is not available"
+    step_queue(mut s, true, true)
+}
+
 priv fn on_worker_net(mut s: State, move msg: Msg) {
     match move msg {
         .NextLoaded { video_id, tracks } => on_next_loaded(mut s, video_id, move tracks)
@@ -544,7 +568,6 @@ priv fn on_worker_media(mut s: State, move msg: Msg) {
         .StreamResolved { video_id, info, .. } => on_stream_resolved(mut s, video_id, move info)
         .StreamFailed { track_idx, reason } => on_stream_failed(mut s, track_idx, move reason)
         .PrefetchFailed(id) => on_prefetch_failed(mut s, id)
-        .NetworkError { detail } => on_net_error(mut s, move detail)
         other => on_player(mut s, move other)
     }
 }
@@ -553,6 +576,14 @@ priv fn on_player(mut s: State, move msg: Msg) {
     match move msg {
         .AudioError { take, pos_ms, detail } => on_audio_error(mut s, take, pos_ms, move detail)
         .AudioTick { take, status, pos_ms, dur_ms } => on_audio_tick(mut s, take, status, pos_ms, dur_ms)
+        other => on_trouble(mut s, move other)
+    }
+}
+
+priv fn on_trouble(mut s: State, move msg: Msg) {
+    match move msg {
+        .SongGone { track_idx, reason } => on_song_gone(mut s, track_idx, move reason)
+        .NetworkError { detail } => on_net_error(mut s, move detail)
         _ => {}
     }
 }
@@ -567,7 +598,7 @@ priv fn is_worker_net(msg: Msg) -> bool {
 }
 
 priv fn is_worker_media(msg: Msg) -> bool {
-    msg is .StreamResolved { .. } | .StreamFailed { .. } | .PrefetchFailed(_) | .AudioTick { .. } | .AudioError { .. } | .NetworkError { .. }
+    msg is .StreamResolved { .. } | .StreamFailed { .. } | .SongGone { .. } | .PrefetchFailed(_) | .AudioTick { .. } | .AudioError { .. } | .NetworkError { .. }
 }
 
 priv fn on_worker(mut s: State, move msg: Msg) {

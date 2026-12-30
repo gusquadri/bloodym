@@ -286,7 +286,21 @@ pub fn Queue.extend(mut q: Queue, ids: Vec<u32>) {
     for id in ids {
         if !q.claims(id) { continue }
         q.pass_tail()
-        let at = q.list_end()
-        q.slip_in(id, at, q.behind(at, q.radio + q.added))
+        let end = q.list_end()
+        let item = q.behind(end, q.radio + q.added)
+        let at = if q.shuffle { q.somewhere(end) } else { end }
+        q.slip_in(id, at, item)
     }
+}
+
+priv fn Queue.somewhere(mut q: Queue, end: u64) -> u64 {
+    let first = std.num.min(std.num.max(q.first_line() + 1, q.pinned), end)
+    q.seed = next_rand(q.seed)
+    first + (q.seed >> 16) % (end - first + 1)
+}
+
+pub fn Queue.first_pick(mut q: Queue, count: u64) -> u64 {
+    if !q.shuffle || count == 0 { return 0 }
+    q.seed = next_rand(q.seed)
+    (q.seed >> 16) % count
 }

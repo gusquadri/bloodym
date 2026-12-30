@@ -31,6 +31,7 @@ pub enum Play {
     Toggle,
     Card(core.Card),
     From { key: str, tracks: Vec<u32>, at: u64 },
+    All { key: str, tracks: Vec<u32> },
 }
 
 pub fn State.side_forced(s: State) -> bool { s.w < (if s.panel() == .Hidden { 900.0 } else { 1060.0 }) }

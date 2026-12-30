@@ -162,7 +162,7 @@ priv fn draw_deeds(mut v: ui.View<Msg>, look: Covers, s: State, rows: Vec<u32>) 
 
 priv fn draw_start(mut v: ui.View<Msg>, look: Covers, s: State, rows: Vec<u32>, size: f32) {
     let mine = s.from == s.page_key()
-    let play = if mine { Play.Toggle } else { Play.From { key: s.page_key(), tracks: rows.clone(), at: 0 } }
+    let play = if mine { Play.Toggle } else { Play.All { key: s.page_key(), tracks: rows.clone() } }
     round_play(mut v, look, "play", size, s.button("hero", mine), .Press { spot: "hero", play })
     let on = s.core.queue.shuffle
     switch(mut v, look, "mix", "shuffle", if on { "Shuffle is on" } else { "Shuffle" }, on, .Core(.ToggleShuffle))

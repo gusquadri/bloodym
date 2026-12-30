@@ -94,7 +94,11 @@ priv fn StreamQueue.promotes(q: StreamQueue, id: str) -> bool {
 
 priv fn failure(id: str, track: Option<u32>, e: Error) -> Vec<core.Msg> {
     let .Some(track_idx) = track else { return [.PrefetchFailed(id.clone())] }
-    if e is .Cancelled { [] } else { [.StreamFailed { track_idx, reason: e.message() }] }
+    match e {
+        .Cancelled => []
+        .Unplayable { .. } | .Account { .. } => [.SongGone { track_idx, reason: e.message() }]
+        _ => [.StreamFailed { track_idx, reason: e.message() }]
+    }
 }
 
 priv fn Turn.run(t: Turn, mut desk: Desk, track: Option<u32>) -> Vec<core.Msg> needs { http.Client, std.sys.Clock, std.sys.Fs, std.sys.Process, std.tasks.Tasks, JscUnlock, SixLine } {

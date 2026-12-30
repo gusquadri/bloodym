@@ -120,7 +120,6 @@ pub struct Mix {
     pub card: Card = Card {}
     pub tracks: Vec<u32> = []
     pub loading: bool = false
-    pub queued: bool = false
 }
 
 @derive(Eq)

@@ -1,0 +1,138 @@
+namespace core
+
+priv fn songs(names: [str]) -> Vec<Track> { [Track { id: id.clone(), title: id.clone() } for id in names] }
+
+priv fn playing_list(count: u64, at: u64) -> State {
+    let s = State {}
+    let ids = [s.lib.intern(Track { id: "s$i", title: "s$i" }) for i in 0..count]
+    on(mut s, .PlayListAt { tracks: ids, at })
+    s
+}
+
+priv fn radio_asks(s: State) -> Vec<str> {
+    let out: Vec<str> = []
+    for ask in s.asks { if ask is .FetchNext { video_id, radio } && radio { out.push(video_id.clone()) } }
+    out
+}
+
+test "a list that nears its end asks for similar songs, one far from it does not" {
+    assert radio_asks(playing_list(20, 0)).is_empty()
+    assert radio_asks(playing_list(20, 14)).is_empty()
+    let s = playing_list(20, 15)
+    assert radio_asks(s) == ["s15"]
+    on(mut s, .NextLoaded { video_id: "s15", tracks: songs(["s15", "s3", "r1", "r2"]) })
+    assert [s.lib.tracks[i.to_u64()].id.clone() for i in s.queue.upcoming(9)] == ["s16", "s17", "s18", "s19", "r1", "r2"]
+    s.asks = []
+    on(mut s, .Next)
+    assert radio_asks(s).is_empty()
+}
+
+test "music goes on after the last song once the similar ones arrive late" {
+    let s = playing_list(1, 0)
+    on(mut s, .StreamResolved { track_idx: 0, video_id: "s0", info: StreamInfo { url: "u" } })
+    on(mut s, .AudioTick { take: s.play.take, status: .Playing, pos_ms: 1_000, dur_ms: 2_000 })
+    on(mut s, .AudioTick { take: s.play.take, status: .Ended, pos_ms: 2_000, dur_ms: 2_000 })
+    assert s.play.status == .Stopped
+    on(mut s, .NextLoaded { video_id: "s0", tracks: songs(["s0", "r1", "r2"]) })
+    assert s.now_id() == "r1" && s.play.status == .Loading && s.queue.lines() == 1
+}
+
+test "an empty answer or none at all ends the list quietly, with one question for each song" {
+    let s = playing_list(2, 0)
+    on(mut s, .NextLoaded { video_id: "s0", tracks: [] })
+    on(mut s, .Next)
+    on(mut s, .NextLoaded { video_id: "s1", tracks: songs(["s1"]) })
+    assert radio_asks(s) == ["s0", "s1"]
+    on(mut s, .Next)
+    assert s.play.status == .Stopped && s.play.trouble.is_empty() && radio_asks(s).len() == 2
+}
+
+test "a repeated list stays as it is, and turning repeat off lets similar songs follow again" {
+    let s = playing_list(3, 2)
+    s.queue.repeat = .All
+    on(mut s, .NextLoaded { video_id: "s2", tracks: songs(["r1"]) })
+    assert s.queue.items.len() == 3
+    s.asks = []
+    on(mut s, .Next)
+    assert s.now_id() == "s0" && radio_asks(s).is_empty()
+    on(mut s, .CycleRepeat)
+    assert s.queue.repeat == .One && radio_asks(s).is_empty()
+    on(mut s, .CycleRepeat)
+    assert radio_asks(s) == ["s0"]
+}
+
+test "a list plays whole and in order from the chosen song, page after page, whatever is opened meanwhile" {
+    let s = State {}
+    on(mut s, .OpenCard(Card { id: "PL1" }))
+    on(mut s, .MixLoaded { id: "PL1", tracks: songs(["a", "b", "c"]) })
+    on(mut s, .PlayIndexInPage(1))
+    on(mut s, .MixMore { id: "PL1", tracks: songs(["d", "e"]) })
+    on(mut s, .OpenCard(Card { id: "PL2" }))
+    on(mut s, .MixLoaded { id: "PL2", tracks: songs(["x"]) })
+    on(mut s, .MixMore { id: "PL1", tracks: songs(["f"]) })
+    on(mut s, .MixMore { id: "PL2", tracks: songs(["y"]) })
+    assert s.visible_tracks().len() == 2
+    let heard: Vec<str> = [s.now_id()]
+    for _ in 0u64..4 {
+        on(mut s, .Next)
+        heard.push(s.now_id())
+    }
+    assert heard == ["b", "c", "d", "e", "f"]
+    on(mut s, .PlayIndexInPage(0))
+    on(mut s, .MixMore { id: "PL1", tracks: songs(["g"]) })
+    assert s.queue.lines() == 1
+}
+
+test "shuffle mixes in the later pages too, plays every song once and can start anywhere" {
+    let q = Queue { shuffle: true }
+    let first = [i.to_u32() for i in 0u64..50]
+    let later = [i.to_u32() for i in 50u64..100]
+    q.start(first, q.first_pick(50))
+    let next = q.peek()
+    q.extend(later)
+    assert q.peek() == next
+    let heard: Vec<u32> = [q.current() ?? 999]
+    while q.advance(false) is .Some(id) { heard.push(id) }
+    let early = [id for id in heard.slice(0, 50) if id >= 50]
+    assert early.len() > 10 && early.len() < 40
+    heard.sort()
+    assert heard == [i.to_u32() for i in 0u64..100]
+    let picks = [q.first_pick(50) for _ in 0u64..20]
+    assert picks.any({ at => at != picks[0] }) && picks.all({ at => at < 50 })
+    q.toggle_shuffle()
+    assert q.items == [i.to_u32() for i in 0u64..100] && q.first_pick(50) == 0
+}
+
+test "later pages of a list stay behind the songs put next, shuffled or not, and before the added and similar ones" {
+    for shuffle in [false, true] {
+        for seed in 1u64..20 {
+            let q = Queue { shuffle, seed }
+            q.start([i.to_u32() for i in 0u64..6], 0)
+            q.append_radio([90, 91])
+            q.enqueue(80)
+            for id in [70u32, 71, 72] { q.play_next(id) }
+            q.move_line(q.lines() - 1, 1)
+            q.extend([i.to_u32() for i in 10u64..40])
+            let line = q.upcoming(99)
+            assert line.slice(0, 4) == [72, 91, 71, 70] && line.slice(line.len() - 2, line.len()) == [80, 90]
+            assert line.len() == 41
+            q.toggle_shuffle()
+            assert q.upcoming(4) == [72, 91, 71, 70]
+        }
+    }
+}
+
+test "a song that is not available is skipped, but not one after another without end" {
+    let s = playing_list(20, 0)
+    on(mut s, .SongGone { track_idx: 0, reason: "gone" })
+    assert s.now_id() == "s1" && s.play.status == .Loading && !s.toast.is_empty()
+    on(mut s, .StreamResolved { track_idx: 1, video_id: "s1", info: StreamInfo { url: "u" } })
+    for i in 1u64..5 {
+        s.play.asked = true
+        on(mut s, .SongGone { track_idx: i.to_u32(), reason: "gone" })
+    }
+    assert s.now_id() == "s4" && s.play.status == .Failed && s.play.trouble == "gone"
+    let last = playing_list(1, 0)
+    on(mut last, .SongGone { track_idx: 0, reason: "gone" })
+    assert last.play.status == .Failed && last.play.trouble == "gone"
+}

@@ -61,8 +61,8 @@ priv fn run_lyrics(id: str, lyric_ids: std.sync.Shared<std.sync.Mutex<Map<str, s
     }
 }
 
-priv fn run_next(id: str, lyric_ids: std.sync.Shared<std.sync.Mutex<Map<str, str>>>) -> Vec<core.Msg> needs { http.Client } {
-    match try innertube.fetch_next(id) {
+priv fn run_next(id: str, radio: bool, lyric_ids: std.sync.Shared<std.sync.Mutex<Map<str, str>>>) -> Vec<core.Msg> needs { http.Client } {
+    match if radio { try innertube.fetch_radio(id) } else { try innertube.fetch_next(id) } {
         .Ok(next) => {
             store_lyric_id(lyric_ids, id, next.lyrics_browse_id)
             if next.queue_broken { return innertube.change_in(innertube.NEXT_PART).warning() }
@@ -181,7 +181,7 @@ fn Shelfman.seat(mut k: Shelfman, account: innertube.Account) -> Vec<core.Msg> n
 priv fn Shelfman.take(mut k: Shelfman, call: Call, lyric_ids: std.sync.Shared<std.sync.Mutex<Map<str, str>>>) -> Vec<core.Msg> needs { http.Client, std.sys.Clock, std.sys.Fs } {
     match call {
         .Core(.LoadHome { mood }) => k.home.open(mood)
-        .Core(.FetchNext { video_id }) => run_next(video_id, lyric_ids)
+        .Core(.FetchNext { video_id, radio }) => run_next(video_id, radio, lyric_ids)
         .Session(account) => k.seat(account)
         _ => []
     }

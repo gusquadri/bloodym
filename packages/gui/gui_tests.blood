@@ -1328,3 +1328,23 @@ test "a line of the queue is dragged to a new place, moved by keys and removed" 
         assert(b.state.core.play.track == .Some(was[1]))
     }
 }
+
+test "liked songs that load while they play join the queue, and shuffle starts a list anywhere" {
+    let s = State {}
+    core.on(mut s.core, .AccountChanged(.In))
+    hear(mut s, .LikesLoaded { tracks: [core.Track { id: "a" }, core.Track { id: "b" }], start: true, done: false })
+    on(mut s, .Press { spot: "hero", play: .All { key: LIKED, tracks: s.core.lib.liked.clone() } }, mut ui.Cmds.new<Msg>())
+    assert s.core.now_id() == "a"
+    hear(mut s, .LikesLoaded { tracks: [core.Track { id: "c" }], start: false, done: true })
+    assert s.core.queue.lines() == 2
+    s.core.queue.shuffle = true
+    let many = [s.core.lib.intern(core.Track { id: "m$i" }) for i in 0u64..40]
+    let starts: Vec<str> = []
+    for i in 0u64..12 {
+        on(mut s, .Press { spot: "card$i", play: .All { key: "x", tracks: many.clone() } }, mut ui.Cmds.new<Msg>())
+        starts.push(s.core.now_id())
+    }
+    assert starts.any({ id => id != starts[0] })
+    on(mut s, .Press { spot: "row", play: .From { key: "x", tracks: many, at: 7 } }, mut ui.Cmds.new<Msg>())
+    assert s.core.now_id() == "m7"
+}

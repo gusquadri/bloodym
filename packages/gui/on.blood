@@ -111,7 +111,7 @@ priv fn show_card(mut s: State, move card: core.Card) {
 priv fn play_card(mut s: State, card: core.Card) {
     if s.pending == card.id { return }
     if s.core.lib.mix.card.id == card.id && !s.core.lib.mix.tracks.is_empty() {
-        return play_from(mut s, card.id, s.core.lib.mix.tracks.clone(), 0)
+        return play_all(mut s, card.id, s.core.lib.mix.tracks.clone())
     }
     s.pending = card.id.clone()
     s.errands.push(.Mix { id: card.id.clone() })
@@ -121,7 +121,7 @@ priv fn play_loaded(mut s: State, id: str, move tracks: Vec<core.Track>) {
     s.pending = ""
     if tracks.is_empty() { s.core.toast = "There are no songs to play in here" }
     let ids = [s.core.lib.intern(t.clone()) for t in tracks]
-    play_from(mut s, id, ids, 0)
+    play_all(mut s, id, ids)
 }
 
 priv fn press(mut s: State, spot: str, play: Play) {
@@ -135,8 +135,14 @@ priv fn start(mut s: State, play: Play) {
         .Toggle => tell_core(mut s, .TogglePlay)
         .Card(card) => play_card(mut s, card)
         .From { key, tracks, at } => play_from(mut s, key, tracks.clone(), at)
+        .All { key, tracks } => play_all(mut s, key, tracks.clone())
         .Nothing => {}
     }
+}
+
+priv fn play_all(mut s: State, key: str, move tracks: Vec<u32>) {
+    let at = s.core.queue.first_pick(tracks.len())
+    play_from(mut s, key, move tracks, at)
 }
 
 priv fn play_from(mut s: State, key: str, move tracks: Vec<u32>, at: u64) {
@@ -144,6 +150,14 @@ priv fn play_from(mut s: State, key: str, move tracks: Vec<u32>, at: u64) {
     s.pending = ""
     s.from = key.clone()
     tell_core(mut s, .PlayListAt { tracks, at })
+}
+
+priv fn feed_queue(mut s: State, msg: core.Msg) {
+    match msg {
+        .MixMore { id, tracks } => if id == s.from { queue_more(mut s, tracks) }
+        .LikesLoaded { tracks, .. } => if s.from == LIKED { queue_more(mut s, tracks) }
+        _ => {}
+    }
 }
 
 priv fn queue_more(mut s: State, tracks: Vec<core.Track>) {
@@ -178,7 +192,7 @@ pub fn hear(mut s: State, move msg: core.Msg) {
         tell_core(mut s, move msg)
         return play_loaded(mut s, wanted, songs)
     }
-    if msg is .MixMore { id, tracks } && id == s.from { queue_more(mut s, tracks) }
+    feed_queue(mut s, msg)
     let found = msg is .SearchFound { .. }
     tell_core(mut s, move msg)
     if found { s.off = roll(s.off, 0.0, s.main_most()) }

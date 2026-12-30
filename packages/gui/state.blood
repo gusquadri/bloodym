@@ -156,7 +156,7 @@ priv fn State.list_thing(s: State, title: str, key: str, cover: str, page: core.
         key: key.clone()
         lit: s.from == key
         open: .Go(page)
-        play: .From { key: key.clone(), tracks: tracks.clone(), at: 0 }
+        play: .All { key: key.clone(), tracks: tracks.clone() }
     }
 }
 

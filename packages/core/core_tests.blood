@@ -209,7 +209,7 @@ test "the next song is resolved once even when selected during prefetch" {
     assert s.asks == [Ask.Prefetch { video_id: "vid2" }]
     s.asks = []
     on(mut s, .Next)
-    assert s.asks == [Ask.ResolveAndPlay { track_idx: 1, video_id: "vid2" }, Ask.FetchNext { video_id: "vid2" }]
+    assert s.asks == [Ask.ResolveAndPlay { track_idx: 1, video_id: "vid2" }, Ask.FetchNext { video_id: "vid2", radio: true }]
     s.asks = []
     resolve(mut s, "vid2")
     assert s.orders[s.orders.len() - 1] is .PlayUrl { .. }

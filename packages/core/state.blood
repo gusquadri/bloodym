@@ -4,7 +4,7 @@ namespace core
 pub enum Ask {
     LoadHome { mood: str },
     Search { query: str },
-    FetchNext { video_id: str },
+    FetchNext { video_id: str, radio: bool = false },
     FetchLyrics { video_id: str },
     ResolveAndPlay { track_idx: u32, video_id: str },
     Prefetch { video_id: str },
@@ -62,6 +62,8 @@ pub struct PlayState {
     pub trouble: str = ""
     pub take: u64 = 0
     pub asked: bool = false
+    pub starved: bool = false
+    pub skipped: u64 = 0
     pub retried: bool = false
     pub using_fallback: bool = false
 }
@@ -70,6 +72,7 @@ pub struct PlayState {
 pub struct State {
     pub lib: Library = Library {}
     pub queue: Queue = Queue {}
+    pub queue_from: str = ""
     pub play: PlayState = PlayState {}
     pub page: Page = .Home
     pub drawer: Drawer = .Queue

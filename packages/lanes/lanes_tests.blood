@@ -52,12 +52,12 @@ test "broken lyrics are told and leave the songs up next, a broken queue leaves 
         let l = Lanes.open()
         defer l.release()
         answer("next", "broken_lyrics")
-        assert run_next("n1", l.lyric_ids)[0] is .NextLoaded { tracks, .. } && tracks.len() == 2
+        assert run_next("n1", false, l.lyric_ids)[0] is .NextLoaded { tracks, .. } && tracks.len() == 2
         let words = run_lyrics("n1", l.lyric_ids)
         assert words[0] is .LyricsLoaded { result } && result.source == "none"
         assert words.len() == 2 && warns_of(words[1], "lyrics")
         answer("next", "broken_queue")
-        let news = run_next("n1", l.lyric_ids)
+        let news = run_next("n1", false, l.lyric_ids)
         assert news.len() == 1 && warns_of(news[0], "up next")
         answer("lyrics", "plain")
         assert run_lyrics("n1", l.lyric_ids)[0] is .LyricsLoaded { result } && result.text == "Sample words"
@@ -164,5 +164,20 @@ test "the channel list is asked for once per sign-in, not once per channel" {
         assert channel_asks() == 1
         settle(mut man, member)
         assert channel_asks() == 2
+    }
+}
+
+test "similar songs are asked for with the words, and only when the queue runs out" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        let l = Lanes.open()
+        defer l.release()
+        let raw = std.sys.Fs.read("fixtures/radio.json")?
+        http.ClientStubCtrl.set_default_reply(.Some(.Ok { status: 200, body: raw }))
+        let _ = run_next("radio01", false, l.lyric_ids)
+        let news = run_next("radio01", true, l.lyric_ids)
+        assert news[0] is .NextLoaded { video_id, tracks } && video_id == "radio01" && tracks.len() == 8 && tracks[1].artist == "Kitehouse"
+        let asked = [r.body is .Json { data } && data.contains("RDAMVMradio01") for r in http.ClientStubCtrl.requests()]
+        assert asked == [false, true]
+        assert lookup_lyric_id(l.lyric_ids, "radio01") == "MPLYt_sample"
     }
 }
