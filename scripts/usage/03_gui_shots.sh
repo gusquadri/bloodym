@@ -4,8 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 mkdir -p out
-if [ ! -x out/bloodym-gui ] || [ -n "$(find packages -type f \( -name '*.blood' -o -name '*.c' -o -name '*.h' \) -newer out/bloodym-gui 2>/dev/null)" ]; then
-  blood build gui.main --opt 3 -o out/bloodym-gui >/dev/null
+if [ ! -x out/bloodym-gui ] || [ scripts/build-gui -nt out/bloodym-gui ] || [ linux/blood-font-fallback.patch -nt out/bloodym-gui ] ||
+   [ -n "$(find packages -type f \( -name '*.blood' -o -name '*.c' -o -name '*.h' \) -newer out/bloodym-gui 2>/dev/null)" ]; then
+  scripts/build-gui >/dev/null
 fi
 
 rm -f out/shots/{home,search,lyrics,palette}.png
@@ -31,3 +32,5 @@ for name in ["home", "search", "lyrics", "palette"]:
 assert len(seen) == 4, "every screen should look different"
 print("checked gui shots: 4 screens drawn on the gpu at 1280x820 with covers")
 PY
+
+scripts/test-fonts

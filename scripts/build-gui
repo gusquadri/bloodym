@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+out = (root / (sys.argv[1] if len(sys.argv) > 1 else "out/bloodym-gui")).resolve()
+out.parent.mkdir(parents=True, exist_ok=True)
+build = ["blood", "build", "gui.main", "--opt", "3", "-o", out]
+
+
+def packages(cwd):
+    data = subprocess.check_output(["blood", "pkg", "fetch", "--json"], cwd=cwd)
+    return {p["name"]: p["hash"] for p in json.loads(data)["deps"]}
+
+
+def copy_packages(deps, locked):
+    members = []
+    tag = None
+    for name in locked:
+        data = subprocess.check_output(["blood", "pkg", "info", name, "--json"], cwd=root)
+        info = json.loads(data)
+        path = Path(info["source"]["path"])
+        if not path.is_relative_to("pkg") or ".." in path.parts:
+            sys.exit(f"Unexpected Blood package path: {path}")
+        shutil.copytree(info["cache_path"], deps / path, dirs_exist_ok=True)
+        members.append(str(path))
+        if name == "ui":
+            tag = info["source"]["tag"]
+    if not tag:
+        sys.exit("Expected a tagged Blood UI package")
+    (deps / "workspace.blood").write_text("Workspace { members: " + json.dumps(members) + " }\n")
+    return tag
+
+
+def patch_ui(deps, tag):
+    def git(*args):
+        subprocess.run(["git", *args], cwd=deps, check=True)
+
+    git("init", "-q")
+    git("apply", root / "linux/blood-font-fallback.patch")
+    git("add", "-f", "workspace.blood", "pkg")
+    git("-c", "user.name=build", "-c", "user.email=build@localhost", "commit", "-qm", "Linux font fallback")
+    git("tag", tag)
+
+
+def linux_gui(work):
+    app, deps = work / "app", work / "deps"
+    shutil.copytree(root / "packages", app / "packages")
+    shutil.copy(root / "workspace.blood", app)
+    locked = packages(root)
+    tag = copy_packages(deps, locked)
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    patch_ui(deps, tag)
+    os.environ.update(BLOOD_PKG_CACHE=str(work / "cache"), BLOOD_PKG_OFFICIAL_REPO=str(deps))
+    subprocess.run(["blood", "pkg", "lock"], cwd=app, check=True)
+    built = packages(app)
+    if built.keys() != locked.keys() or {n for n in locked if built[n] != locked[n]} != {"ui"}:
+        sys.exit("Expected the Linux font patch to change only the UI package")
+    subprocess.run(build, cwd=app, check=True)
+
+
+if sys.platform == "linux":
+    with tempfile.TemporaryDirectory() as tmp:
+        linux_gui(Path(tmp))
+else:
+    subprocess.run(build, cwd=root, check=True)

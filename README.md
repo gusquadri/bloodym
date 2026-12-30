@@ -63,6 +63,8 @@ sudo apt install ./Bloodym-*.deb
 
 Bloodym is then in your applications menu, and `bloodym` starts the terminal version. The app asks GitHub for a newer version when it opens and every hour after that, and a button above your account opens the download page. Install the newer file the same way, then reopen Bloodym. On other systems, build it from source as described below.
 
+The Linux desktop app uses installed fonts for scripts missing from the bundled fonts. If you see boxes, install a font for the script and restart Bloodym. On Debian and Ubuntu, `fonts-noto-core` covers Hindi and `fonts-noto-cjk` covers Chinese, Japanese and Korean.
+
 ## Build from source
 
 Bloodym is written in [Blood](https://blood-lang.org) `0.0.25`.
@@ -84,9 +86,11 @@ The dev container has everything needed:
 
 ```sh
 devcontainer up --workspace-folder .
-devcontainer exec --workspace-folder . blood build gui.main --opt 3 -o out/bloodym-gui
+devcontainer exec --workspace-folder . scripts/build-gui
 devcontainer exec --workspace-folder . ./out/bloodym-gui
 ```
+
+Use `scripts/build-gui` for the Linux desktop app. Blood 0.0.25 uses a single fallback font on Linux. The script applies `linux/blood-font-fallback.patch` to a temporary copy of the locked packages and checks that only `ui` changed. A direct `blood build gui.main` skips the patch.
 
 Use `bloodym.main` and `out/bloodym` for the terminal version.
 

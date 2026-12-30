@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+gui = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else root / "out/bloodym-gui"
+env = dict(os.environ, BLOODYM_FONTS=str(root / "assets/fonts"))
+
+
+def render(work, view, fixture, sample, letter):
+    source = (root / "fixtures" / fixture).read_text()
+    assert sample in source
+    (work / "fixtures" / fixture).write_text(source.replace(sample, letter))
+    subprocess.run([gui, "--shot", "shots", view], cwd=work, env=env, check=True)
+    return (work / "shots" / (view + ".png")).read_bytes()
+
+
+def check(view, fixture, sample):
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        (work / "fixtures").mkdir()
+        for path in (root / "fixtures").glob("*.json"):
+            if path.name != fixture:
+                (work / "fixtures" / path.name).symlink_to(path)
+        shots = [render(work, view, fixture, sample, letter) for letter in ("क", "ख")]
+        assert shots[0] != shots[1], f"{view} drew identical glyphs for क and ख"
+
+
+check("lyrics", "lyrics.json", "Paper lanterns on the water")
+check("sung", "lyrics_timed.json", "Red light runs along the river")
+check("search", "search.json", "Paper Lanterns")
+print("checked Devanagari in lyrics, synced lyrics and search results")

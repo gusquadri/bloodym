@@ -21,7 +21,7 @@ scripts/ffmpeg
 rm -rf "$STAGE"
 mkdir -p "$APP"/{bin,lib,assets} "$STAGE"/{DEBIAN,usr/bin}
 
-blood build gui.main --opt 3 -o "$APP/bin/bloodym-gui"
+scripts/build-gui "$APP/bin/bloodym-gui"
 blood build bloodym.main --opt 3 -o "$APP/bin/bloodym"
 install -m 755 linux/bloodym-{signin,unlock,update} "$APP/bin/"
 echo "$VERSION" >"$APP/version"

@@ -22,7 +22,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxcb-randr0-dev \
     libfreetype-dev \
     libharfbuzz-dev \
+    libfribidi-dev \
     libfontconfig-dev \
+    fonts-lohit-deva \
     libdbus-1-dev \
     libgnutls28-dev \
     mesa-vulkan-drivers \
