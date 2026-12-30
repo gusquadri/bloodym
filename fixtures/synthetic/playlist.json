@@ -302,5 +302,124 @@
     }
    }
   ]
+ },
+ "clock_column": {
+  "responseContext": {},
+  "contents": {
+   "twoColumnBrowseResultsRenderer": {
+    "secondaryContents": {
+     "sectionListRenderer": {
+      "contents": [
+       {
+        "musicPlaylistShelfRenderer": {
+         "contents": [
+          {
+           "musicResponsiveListItemRenderer": {
+            "playlistItemData": {
+             "videoId": "c1"
+            },
+            "flexColumns": [
+             {
+              "musicResponsiveListItemFlexColumnRenderer": {
+               "text": {
+                "runs": [
+                 {
+                  "text": "Paper Lanterns"
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemFlexColumnRenderer": {
+               "text": {
+                "runs": [
+                 {
+                  "text": "Velvet Harbor"
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemFlexColumnRenderer": {
+               "text": {
+                "runs": [
+                 {
+                  "text": "4:50"
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemFlexColumnRenderer": {
+               "text": {}
+              }
+             }
+            ]
+           }
+          },
+          {
+           "musicResponsiveListItemRenderer": {
+            "playlistItemData": {
+             "videoId": "c2"
+            },
+            "flexColumns": [
+             {
+              "musicResponsiveListItemFlexColumnRenderer": {
+               "text": {
+                "runs": [
+                 {
+                  "text": "Copper Sky"
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemFlexColumnRenderer": {
+               "text": {
+                "runs": [
+                 {
+                  "text": "Velvet Harbor"
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemFlexColumnRenderer": {
+               "text": {
+                "runs": [
+                 {
+                  "text": "1:01"
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "musicResponsiveListItemFlexColumnRenderer": {
+               "text": {
+                "runs": [
+                 {
+                  "text": "Low Tide"
+                 }
+                ]
+               }
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
  }
 }

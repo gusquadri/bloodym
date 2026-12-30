@@ -1,24 +1,31 @@
 namespace lanes
 
 priv const MIX_CACHE_CAP: u64 = 16
+priv const RESTS_MOST: u64 = 4
 priv const CUT_NOTE: str = "This playlist loaded only in part"
+
+struct Rest { id: str, next: str, tried: bool = false }
 
 pub struct MixDesk {
     pub account: innertube.Account = innertube.Account {}
     pub dir: str = ""
-    id: str = ""
-    next: str = ""
+    rest: Vec<Rest> = []
     cached: Map<str, innertube.SongPage> = Map.new()
 }
 
-pub fn MixDesk.resting(d: MixDesk) -> bool { d.next.is_empty() }
+pub fn MixDesk.resting(d: MixDesk) -> bool { d.rest.is_empty() }
 
 pub fn MixDesk.seat(mut d: MixDesk, account: innertube.Account) {
     if d.account == account { return }
     d.account = account.clone()
     d.cached = Map.new()
-    d.id = ""
-    d.next = ""
+    d.rest = []
+}
+
+priv fn MixDesk.owe(mut d: MixDesk, id: str, next: str, tried: bool) {
+    let rest: Vec<Rest> = if next.is_empty() { [] } else { [Rest { id: id.clone(), next: next.clone(), tried }] }
+    for x in d.rest { if x.id != id && rest.len() < RESTS_MOST { rest.push(Rest { id: x.id.clone(), next: x.next.clone(), tried: x.tried }) } }
+    d.rest = move rest
 }
 
 priv fn MixDesk.remember(mut d: MixDesk, id: str, move page: innertube.SongPage) {
@@ -34,61 +41,65 @@ priv fn MixDesk.remember(mut d: MixDesk, id: str, move page: innertube.SongPage)
     d.cached.insert(id.clone(), move page)
 }
 
-priv fn MixDesk.append_cache(mut d: MixDesk, more: innertube.SongPage) {
-    let .Some(kept) = d.cached.shift_remove(d.id) else { return }
+priv fn MixDesk.append_cache(mut d: MixDesk, id: str, more: innertube.SongPage) {
+    let .Some(kept) = d.cached.shift_remove(id) else { return }
     for t in more.tracks { kept.tracks.push(t.clone()) }
     kept.next = more.next.clone()
-    d.cached.insert(d.id.clone(), move kept)
+    d.cached.insert(id.clone(), move kept)
 }
 
-priv fn MixDesk.show(mut d: MixDesk, move page: innertube.SongPage) -> Vec<core.Msg> {
-    d.next = page.next.clone()
-    let news: Vec<core.Msg> = [.MixLoaded { id: d.id.clone(), tracks: page.tracks.clone() }]
+priv fn MixDesk.show(mut d: MixDesk, id: str, move page: innertube.SongPage) -> Vec<core.Msg> {
+    d.owe(id, page.next, false)
+    let news: Vec<core.Msg> = [.MixLoaded { id: id.clone(), tracks: page.tracks.clone() }]
     if page.cut {
         news.push(.NetworkError { detail: CUT_NOTE })
     } else {
-        let id = d.id.clone()
         d.remember(id, move page)
     }
     news
 }
 
-priv fn MixDesk.extend(mut d: MixDesk, page: innertube.SongPage) -> Vec<core.Msg> {
-    d.next = page.next.clone()
-    let news: Vec<core.Msg> = if page.tracks.is_empty() { [] } else { [.MixMore { id: d.id.clone(), tracks: page.tracks.clone() }] }
+priv fn MixDesk.extend(mut d: MixDesk, id: str, page: innertube.SongPage) -> Vec<core.Msg> {
+    d.owe(id, page.next, false)
+    let news: Vec<core.Msg> = if page.tracks.is_empty() { [] } else { [.MixMore { id: id.clone(), tracks: page.tracks.clone() }] }
     if page.cut {
-        let _ = d.cached.shift_remove(d.id)
+        let _ = d.cached.shift_remove(id)
         news.push(.NetworkError { detail: CUT_NOTE })
     } else {
-        d.append_cache(page)
+        d.append_cache(id, page)
     }
     news
 }
 
 pub fn MixDesk.open(mut d: MixDesk, id: str) -> Vec<core.Msg> needs { http.Client, std.sys.Clock, std.sys.Fs } {
-    d.id = id.clone()
-    d.next = ""
+    d.owe(id, "", false)
     let kept = mix_from_fixture(d.dir)
     if !kept.is_empty() { return [.MixLoaded { id: id.clone(), tracks: kept }] }
-    if d.cached.get_view(id) is .Some(hit) {
-        d.next = hit.next.clone()
-        return [.MixLoaded { id: id.clone(), tracks: hit.tracks.clone() }]
+    if d.cached.get_cloned(id) is .Some(hit) {
+        d.owe(id, hit.next, false)
+        return [.MixLoaded { id: id.clone(), tracks: hit.tracks }]
     }
     match try innertube.fetch_mix(d.account, id) {
-        .Ok(page) => d.show(page.clone())
+        .Ok(page) => d.show(id, page.clone())
         .Err(e) => [.MixLoaded { id: id.clone(), tracks: [] }, .NetworkError { detail: e.explain("This playlist would not open. Check your connection") }]
     }
 }
 
 pub fn MixDesk.turn_page(mut d: MixDesk) -> Vec<core.Msg> needs { http.Client, std.sys.Clock } {
-    match try innertube.fetch_more_songs(d.account, d.next) {
-        .Ok(page) => d.extend(page)
+    let Rest { id, next, tried } = d.rest.try_remove(0) ?? return []
+    match try innertube.fetch_more_songs(d.account, next) {
+        .Ok(page) => d.extend(id, page)
         .Err(e) => {
-            d.next = ""
-            let _ = d.cached.shift_remove(d.id)
-            e.warning()
+            if tried || e.is_change() { return d.give_up(id, e) }
+            d.owe(id, next, true)
+            []
         }
     }
+}
+
+priv fn MixDesk.give_up(mut d: MixDesk, id: str, e: innertube.Error) -> Vec<core.Msg> {
+    let _ = d.cached.shift_remove(id)
+    [.NetworkError { detail: e.explain(CUT_NOTE) }]
 }
 
 pub fn mix_from_fixture(dir: str) -> Vec<core.Track> needs { std.sys.Fs } {

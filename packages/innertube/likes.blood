@@ -62,11 +62,20 @@ priv fn fixed_clock(item: std.json.Cursor) -> u64 {
     core.parse_duration_ms(join_runs(text))
 }
 
+priv fn core.Track.read_column(mut t: core.Track, text: str) {
+    if !is_clock_part(text) {
+        if t.album.is_empty() { t.album = text.clone() }
+    } else if t.duration_ms == 0 {
+        t.duration_ms = core.parse_duration_ms(text)
+    }
+}
+
 fn parse_liked_row(item: std.json.Cursor) -> Option<core.Track> {
     let .Some(t) = parse_responsive_item(item) else { return .None }
     let .Some(cols) = opt_obj(item, "flexColumns") else { return .None }
-    if t.album.is_empty() { t.album = flex_col_text(cols, 2) }
     if t.duration_ms == 0 { t.duration_ms = fixed_clock(item) }
+    t.read_column(flex_col_text(cols, 2))
+    t.read_column(flex_col_text(cols, 3))
     .Some(move t)
 }
 

@@ -113,7 +113,7 @@ priv fn is_count_part(s: str) -> bool {
     s.ends_with(" views") || s.ends_with(" likes") || s.ends_with(" plays")
 }
 
-priv fn is_clock_part(s: str) -> bool {
+fn is_clock_part(s: str) -> bool {
     s.contains(":") && core.parse_duration_ms(s) > 0
 }
 

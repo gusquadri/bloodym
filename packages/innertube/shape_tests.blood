@@ -208,3 +208,13 @@ test "at most three artists come before the albums" {
     assert feeds.len() == 1 && feeds[0].picks.len() == 4
     assert catalog_feeds([], [], []).is_empty()
 }
+
+test "a playlist whose rows carry the length in a plain column shows it as the length, not as the album" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        answer("playlist", "clock_column")
+        let songs = fetch_mix(Account {}, "PL1")?.tracks
+        assert ids(songs) == ["c1", "c2"]
+        assert songs[0].album.is_empty() && songs[0].duration_ms == 290_000 && songs[0].artist == "Velvet Harbor"
+        assert songs[1].album == "Low Tide" && songs[1].duration_ms == 61_000
+    }
+}

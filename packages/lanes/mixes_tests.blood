@@ -1,0 +1,64 @@
+namespace lanes
+
+priv fn page_of(ids: [str], next: str) -> str {
+    let rows: Vec<str> = ["{\"musicResponsiveListItemRenderer\":{\"playlistItemData\":{\"videoId\":\"$id\"},\"flexColumns\":[{\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"simpleText\":\"$id\"}}}]}}" for id in ids]
+    if !next.is_empty() { rows.push("{\"continuationItemRenderer\":{\"continuationEndpoint\":{\"continuationCommand\":{\"token\":\"$next\"}}}}") }
+    let list = std.text.join(rows, ",")
+    "{\"responseContext\":{},\"onResponseReceivedActions\":[{\"appendContinuationItemsAction\":{\"continuationItems\":[$list]}}]}"
+}
+
+priv fn replies(body: str) needs { http.ClientStubCtrl } {
+    http.ClientStubCtrl.set_default_reply(.Some(.Ok { status: 200, body: std.bytes.of_str(body) }))
+}
+
+priv fn songs_in(msg: core.Msg) -> Vec<str> {
+    match msg {
+        .MixLoaded { tracks, .. } | .MixMore { tracks, .. } => [t.id.clone() for t in tracks]
+        _ => []
+    }
+}
+
+test "a long playlist keeps loading for the queue while another one is opened" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        let desk = MixDesk {}
+        replies(page_of(["a1"], "a-2"))
+        assert songs_in(desk.open("A")[0]) == ["a1"]
+        replies(page_of(["b1"], "b-2"))
+        assert songs_in(desk.open("B")[0]) == ["b1"]
+        replies(page_of(["b2"], ""))
+        assert desk.turn_page()[0] is .MixMore { id, .. } && id == "B"
+        replies(page_of(["a2"], ""))
+        assert !desk.resting()
+        let more = desk.turn_page()
+        assert more[0] is .MixMore { id, .. } && id == "A" && songs_in(more[0]) == ["a2"]
+        assert desk.resting() && desk.turn_page().is_empty()
+        assert songs_in(desk.open("A")[0]) == ["a1", "a2"] && desk.resting()
+    }
+}
+
+test "only the last few playlists that were opened keep loading, and none for another account" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        let desk = MixDesk {}
+        for id in ["A", "B", "C", "D", "E", "F"] {
+            replies(page_of(["$id-1"], "$id-2"))
+            let _ = desk.open(id)
+        }
+        assert [r.id.clone() for r in desk.rest] == ["F", "E", "D", "C"]
+        desk.seat(innertube.Account.from_cookie("SAPISID=k"))
+        assert desk.resting()
+    }
+}
+
+test "a page that does not arrive is asked for once more before the playlist is told to be cut" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        let desk = MixDesk {}
+        replies(page_of(["a1"], "a-2"))
+        let _ = desk.open("A")
+        http.ClientStubCtrl.set_default_reply(.Some(.Ok { status: 503, body: [] }))
+        assert desk.turn_page().is_empty() && !desk.resting()
+        let news = desk.turn_page()
+        assert desk.resting() && news[0] is .NetworkError { detail } && detail.contains("only in part")
+        replies(page_of(["a1"], ""))
+        assert songs_in(desk.open("A")[0]) == ["a1"]
+    }
+}
