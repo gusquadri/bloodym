@@ -11,6 +11,7 @@
 - **Fast.** The app opens and draws its home page in about 0.1 seconds, and a skip silences the old song at once.
 - **An audio engine that keeps playing.** It rides out dropped connections and lost speakers, and carries on from where you last heard it.
 - **Your music, as you left it.** Sign in to get your own home page, playlists, likes and Premium quality, or just listen as a guest.
+- **It keeps playing.** After the last song of a playlist or a search, similar songs follow.
 - **Lyrics that follow the song**, in the side drawer or on a full Now Playing page.
 - **Built for the keyboard.** `⌘K` finds any song, playlist or command.
 - **At home on the Mac.** Media keys and macOS's Now Playing controls work, and your session stays in the Keychain.
