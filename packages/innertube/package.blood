@@ -11,6 +11,10 @@ Package {
             c_flags: ["-fobjc-arc", "-O2", "-Wall", "-Wextra"]
             frameworks: ["Foundation", "JavaScriptCore"]
         }
+        windows: Link {
+            c_sources: ["c/jsc_unlock_windows.c"]
+            include_dirs: ["c"]
+        }
     }
     deps: [
         Dep { name: "core" }

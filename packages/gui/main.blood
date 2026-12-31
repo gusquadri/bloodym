@@ -5,26 +5,43 @@ priv fn exe_dir() -> str needs { std.sys.Process } {
     std.path.parent(exe) ?? "."
 }
 
+priv fn on_windows() -> bool { std.os.target() == .Windows }
+
 priv fn font_dir() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     if std.sys.Env.var("BLOODYM_FONTS") is .Some(dir) { return dir }
     let home = exe_dir()
-    for dir in ["$home/../Resources/fonts", "assets/fonts"] {
+    for dir in ["$home/../Resources/fonts", "$home/assets/fonts", "assets/fonts"] {
         if std.sys.Fs.exists(dir) ?? false { return dir.clone() }
     }
     "$home/../assets/fonts"
 }
 
+priv fn non_empty_env(name: str) -> Option<str> needs { std.sys.Env } {
+    if std.sys.Env.var(name) is .Some(v) && !v.is_empty() { return .Some(v) }
+    .None
+}
+
 priv fn helper_path(name: str) -> str needs { std.sys.Fs, std.sys.Process } {
-    let path = "${exe_dir()}/$name"
+    let ext = if on_windows() { ".exe" } else { "" }
+    let path = "${exe_dir()}/$name$ext"
     if std.sys.Fs.exists(path) ?? false { path } else { "" }
 }
 
 priv fn config_dir() -> str needs { std.sys.Env } {
-    if std.sys.Env.var("XDG_CONFIG_HOME") is .Some(xdg) && !xdg.is_empty() { return "$xdg/bloodym" }
+    if on_windows() {
+        let base = non_empty_env("APPDATA") ?? non_empty_env("USERPROFILE") ?? "."
+        return "$base/Bloodym"
+    }
+    if non_empty_env("XDG_CONFIG_HOME") is .Some(xdg) { return "$xdg/bloodym" }
     "${std.sys.Env.var("HOME") ?? "/tmp"}/.config/bloodym"
 }
 
 priv fn cache_dir() -> str needs { std.sys.Env } {
+    if on_windows() {
+        let base = non_empty_env("LOCALAPPDATA") ?? non_empty_env("APPDATA") ?? ""
+        if base.is_empty() { return "" }
+        return "$base/Bloodym/cache"
+    }
     let home = std.sys.Env.var("HOME") ?? ""
     if home.is_empty() { return "" }
     if on_mac() { return "$home/Library/Caches/bloodym" }

@@ -20,5 +20,11 @@ Package {
             frameworks: ["AudioToolbox", "CoreAudio"]
             ld_flags: ["-pthread", "-L/opt/homebrew/lib", "-Wl,-rpath,/opt/homebrew/lib"]
         }
+        windows: Link {
+            c_sources: ["c/sink_windows.c", "c/win/pthread_win.c"]
+            include_dirs: ["c", "c/win", "third_party/ffmpeg/include"]
+            libs: ["avformat", "avcodec", "avutil", "swresample", "ole32"]
+            lib_dirs: ["third_party/ffmpeg/lib"]
+        }
     }
 }

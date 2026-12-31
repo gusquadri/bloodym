@@ -1,7 +1,18 @@
 namespace bloodym
 
+priv fn on_windows() -> bool { std.os.target() == .Windows }
+
+priv fn non_empty_env(name: str) -> Option<str> needs { std.sys.Env } {
+    if std.sys.Env.var(name) is .Some(v) && !v.is_empty() { return .Some(v) }
+    .None
+}
+
 priv fn config_dir() -> str needs { std.sys.Env } {
-    if std.sys.Env.var("XDG_CONFIG_HOME") is .Some(xdg) && !xdg.is_empty() {
+    if on_windows() {
+        let base = non_empty_env("APPDATA") ?? non_empty_env("USERPROFILE") ?? "."
+        return "$base/Bloodym"
+    }
+    if non_empty_env("XDG_CONFIG_HOME") is .Some(xdg) {
         return "$xdg/bloodym"
     }
     let home = std.sys.Env.var("HOME") ?? "/tmp"

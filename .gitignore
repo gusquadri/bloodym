@@ -1,6 +1,7 @@
 /out/
 /target/
 /.blood/
+/packages/audio/third_party/
 *.o
 *.a
 .DS_Store
