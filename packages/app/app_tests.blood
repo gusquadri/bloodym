@@ -174,3 +174,11 @@ test "the terminal app names what it could not read and still ends its searches 
         }
     }
 }
+
+test "modified backspace removes trailing space and one word" {
+    assert backspace("clair de lune", terminal.MOD_CTRL) == "clair de "
+    assert backspace("za  żółć  ", terminal.MOD_ALT) == "za  "
+    assert backspace("   ", terminal.MOD_CTRL) == ""
+    assert backspace("", terminal.MOD_ALT) == ""
+    assert backspace("cafe\u{301}", 0) == "caf"
+}

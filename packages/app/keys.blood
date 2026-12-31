@@ -1,6 +1,18 @@
 namespace bloodym
 
-priv fn drop_last(s: str) -> str {
+priv fn backspace(s: str, mods: u8) -> str {
+    if (mods & (terminal.MOD_CTRL | terminal.MOD_ALT)) != 0 {
+        let end = s.len()
+        let in_word = false
+        while end > 0 {
+            let at = std.text.prev_grapheme(s, end)
+            let space = s[at..end].trim().is_empty()
+            if space && in_word { break }
+            if !space { in_word = true }
+            end = at
+        }
+        return s[0..end].clone()
+    }
     if s.is_empty() { "" } else { s[0..std.text.prev_grapheme(s, s.len())].clone() }
 }
 
@@ -44,7 +56,7 @@ priv fn match_menu_step(code: u32) -> Option<core.Msg> {
 
 priv fn handle_palette_edit(text: str, code: u32, mods: u8) -> Option<core.Msg> {
     if code == terminal.KEY_BACKSPACE {
-        return .Some(.PaletteInput(drop_last(text)))
+        return .Some(.PaletteInput(backspace(text, mods)))
     }
     if types_text(code, mods) {
         return .Some(.PaletteInput(append(text, code)))
@@ -56,7 +68,7 @@ priv fn handle_search_key(s: core.State, code: u32, mods: u8) -> Option<core.Msg
     if code == terminal.KEY_ESCAPE { return .Some(.CloseOverlay) }
     if code == terminal.KEY_ENTER { return .Some(.SubmitSearch(s.query.clone())) }
     if code == terminal.KEY_BACKSPACE {
-        return .Some(.SearchInput(drop_last(s.query)))
+        return .Some(.SearchInput(backspace(s.query, mods)))
     }
     if types_text(code, mods) {
         return .Some(.SearchInput(append(s.query, code)))
