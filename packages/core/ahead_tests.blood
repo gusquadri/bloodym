@@ -114,8 +114,9 @@ test "a next song without a fresh link ends the ordinary way" {
     assert s.queue.cursor == 1 && s.asks.contains(.ResolveAndPlay { track_idx: 1, video_id: "b" })
 }
 
-test "a prepared song that fails right after the handoff is the one that reports it" {
+test "a prepared song that fails right after the handoff is passed over, not blamed on the song before" {
     let s = near_the_end(["a", "b"], 0)
     on(mut s, .AudioError { take: prepared(s), pos_ms: 0, detail: "lost" })
-    assert s.play.track == .Some(1u32) && s.play.status == .Failed && s.play.trouble == "lost"
+    assert s.play.track == .Some(1u32) && s.play.status == .Stopped && s.play.trouble.is_empty()
+    assert s.toast == "Skipped a song that would not play"
 }

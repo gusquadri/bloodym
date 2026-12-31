@@ -59,7 +59,7 @@ pub enum Msg {
     StreamResolved { track_idx: u32, video_id: str, info: StreamInfo },
     StreamFailed { track_idx: u32, reason: str },
     PrefetchFailed(str),
-    AudioError { take: u64, pos_ms: u64, detail: str },
+    AudioError { take: u64, pos_ms: u64, detail: str, output: bool = false },
     AudioTick { take: u64, status: PlayStatus, pos_ms: u64, dur_ms: u64 },
     NetworkError { detail: str },
     Quit,
@@ -292,6 +292,7 @@ priv fn on_queue_ctl(mut s: State, move msg: Msg) {
 }
 
 priv fn play_at_page_index(mut s: State, idx: u64) {
+    if s.page == .Search && idx < s.lib.search_ids.len() { return play_single(mut s, s.lib.search_ids[idx]) }
     play_list_at(mut s, s.visible_tracks(), idx)
     s.lib.mix.queued = s.page == .Mix && !s.lib.mix.tracks.is_empty()
 }
@@ -454,6 +455,7 @@ priv fn is_playing_take(mut s: State, take: u64) -> bool {
 priv fn on_audio_tick(mut s: State, take: u64, status: PlayStatus, pos_ms: u64, dur_ms: u64) {
     if !is_playing_take(mut s, take) { return }
     if status != s.play.status && status is .Ended | .Failed { return on_halt(mut s, status, pos_ms) }
+    if status == .Playing { s.play.fails = 0 }
     follow(mut s, status, pos_ms)
     if dur_ms > 0 { s.play.dur_ms = dur_ms }
 }
@@ -471,6 +473,21 @@ priv fn on_halt(mut s: State, status: PlayStatus, pos_ms: u64) {
     step_queue(mut s, false, true)
 }
 
+priv const MAX_FAILS: u8 = 3
+
+priv fn skip_broken(mut s: State, move why: str) {
+    let fails = s.play.fails + 1
+    s.play.fails = fails
+    if fails >= MAX_FAILS {
+        s.play.status = .Failed
+        s.play.trouble = move why
+        return
+    }
+    s.play.trouble = ""
+    s.toast = "Skipped a song that would not play"
+    step_queue(mut s, false, true)
+}
+
 priv fn on_cut_off(mut s: State, pos_ms: u64) {
     s.play.pos_ms = std.num.max(s.play.pos_ms, pos_ms)
     let id = s.now_id()
@@ -479,25 +496,27 @@ priv fn on_cut_off(mut s: State, pos_ms: u64) {
         s.play.retried = true
         return ask_for_sound(mut s, idx, id)
     }
-    s.play.status = .Failed
-    s.play.trouble = "Connection lost. Press play to retry"
+    skip_broken(mut s, "Connection lost")
 }
 
-priv fn on_audio_error(mut s: State, take: u64, pos_ms: u64, move detail: str) {
+priv fn on_audio_error(mut s: State, take: u64, pos_ms: u64, move detail: str, output: bool) {
     if !is_playing_take(mut s, take) { return }
     s.play.pos_ms = std.num.max(s.play.pos_ms, pos_ms)
-    s.play.status = .Failed
-    s.play.trouble = move detail
+    if output {
+        s.play.status = .Failed
+        s.play.trouble = move detail
+        return
+    }
+    skip_broken(mut s, move detail)
 }
 
 priv fn on_stream_failed(mut s: State, track_idx: u32, move reason: str) {
     if s.play.track != .Some(track_idx) || !s.play.asked { return }
     s.play.asked = false
-    s.play.status = .Failed
-    s.play.trouble = move reason
-    if s.prefetch_id != s.now_id() { return }
-    s.prefetch_id = ""
-    prefetch_upcoming(mut s)
+    let was_prefetch = s.prefetch_id == s.now_id()
+    if was_prefetch { s.prefetch_id = "" }
+    skip_broken(mut s, move reason)
+    if was_prefetch { prefetch_upcoming(mut s) }
 }
 
 priv fn on_worker_net(mut s: State, move msg: Msg) {
@@ -535,7 +554,7 @@ priv fn on_worker_media(mut s: State, move msg: Msg) {
 
 priv fn on_player(mut s: State, move msg: Msg) {
     match move msg {
-        .AudioError { take, pos_ms, detail } => on_audio_error(mut s, take, pos_ms, move detail)
+        .AudioError { take, pos_ms, detail, output } => on_audio_error(mut s, take, pos_ms, move detail, output)
         .AudioTick { take, status, pos_ms, dur_ms } => on_audio_tick(mut s, take, status, pos_ms, dur_ms)
         _ => {}
     }

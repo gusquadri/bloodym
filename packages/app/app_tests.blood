@@ -58,6 +58,14 @@ test "keyboard shortcuts map to core messages" {
     s.query = "pae\u{301}"
     let ev_back = terminal.Event.Key { code: terminal.KEY_BACKSPACE, mods: 0, kind: terminal.KEY_PRESS, key: terminal.KEY_BACKSPACE }
     assert map_event(s, ev_back) == .Some(.SearchInput("pa"))
+    s.query = "clair de lune"
+    let ev_word = terminal.Event.Key { code: terminal.KEY_BACKSPACE, mods: terminal.MOD_CTRL, kind: terminal.KEY_PRESS, key: terminal.KEY_BACKSPACE }
+    assert map_event(s, ev_word) == .Some(.SearchInput("clair de "))
+    let ev_alt = terminal.Event.Key { code: terminal.KEY_BACKSPACE, mods: terminal.MOD_ALT, kind: terminal.KEY_PRESS, key: terminal.KEY_BACKSPACE }
+    assert map_event(s, ev_alt) == .Some(.SearchInput("clair de "))
+    core.on(mut s, .OpenPalette)
+    core.on(mut s, .PaletteInput("paper lanterns"))
+    assert map_event(s, ev_word) == .Some(.PaletteInput("paper "))
 }
 
 test "full headless replay exercises innertube, core, tui, and ffmpeg" {

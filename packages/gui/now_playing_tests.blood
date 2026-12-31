@@ -72,16 +72,12 @@ test "system seek, previous and next take the same paths as the window" {
     assert(s.core.now_id() == "b" && s.core.play.status == .Loading)
 }
 
-test "a failure and the end of the queue leave nothing on show" {
+test "a failure passes to the next song, and the end of the queue leaves nothing on show" {
     let s = playing_state(5_000)
     tell_core(mut s, .AudioError { take: s.core.play.take, pos_ms: 6_000, detail: "lost" })
-    let .Some(gone) = s.announce() else { return assert(false) }
-    assert(gone.stand == .Stopped && gone.title.is_empty() && s.deck.cover.is_empty())
-    assert(gone.allows == CAN_PLAY | CAN_NEXT | CAN_PREV)
-    s.heed(.Next)
-    s.tick(.Playing, 0)
     let .Some(next) = s.announce() else { return assert(false) }
     assert(next.title == "Song b")
+    s.tick(.Playing, 0)
     s.tick(.Ended, 200_000)
     let .Some(over) = s.announce() else { return assert(false) }
     assert(over.stand == .Stopped && over.title.is_empty())

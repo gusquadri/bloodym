@@ -63,6 +63,7 @@ pub struct PlayState {
     pub take: u64 = 0
     pub asked: bool = false
     pub retried: bool = false
+    pub fails: u8 = 0
     pub using_fallback: bool = false
 }
 

@@ -55,7 +55,7 @@ priv fn Heard.report(mut h: Heard, snap: audio.Snapshot, seen: bool, inbox: std.
     if !moved && !h.tells(snap.state, second, seen) { return }
     h.state = snap.state
     h.second = second
-    if snap.trouble() is .Some(detail) { return tell(inbox, .AudioError { take: h.take, pos_ms: snap.pos_ms, detail }) }
+    if snap.trouble() is .Some(detail) { return tell(inbox, .AudioError { take: h.take, pos_ms: snap.pos_ms, detail, output: snap.failure == .Output }) }
     tell(inbox, .AudioTick { take: h.take, status: status_of(snap.state), pos_ms: snap.pos_ms, dur_ms: snap.dur_ms })
 }
 

@@ -68,6 +68,16 @@ test "state transitions drive search, play, like, and cache" {
     assert s.orders == [Order.Stop, Order.PlayUrl { take: s.play.take, url: "https://example.invalid/a", user_agent: "" }]
 }
 
+test "a song picked from a search is followed by its radio, not the next result" {
+    let s = State {}
+    on(mut s, .SubmitSearch("velvet"))
+    on(mut s, .SearchLoaded { query: "velvet", tracks: sample_tracks() })
+    on(mut s, .ActivateSelected)
+    assert s.play.track == .Some(0u32) && s.queue.items.len() == 1
+    on(mut s, .NextLoaded { video_id: "vid1", tracks: [Track { id: "radio1", title: "Radio" }] })
+    assert s.queue.items.len() == 2 && s.queue.upcoming(1) == [3u32]
+}
+
 test "cards open a mix, skip ahead in it, and take absolute levels" {
     let s = State {}
     on(mut s, .HomeLoaded { mood: "", moods: [], shelves: [Feed { title: "Featured", picks: [.Card(Card { id: "mix1", title: "French touch" })] }] })
@@ -138,7 +148,7 @@ priv fn tick(mut s: State, status: PlayStatus, pos_ms: u64) {
     on(mut s, .AudioTick { take: s.play.take, status, pos_ms, dur_ms: 200_000 })
 }
 
-test "a cut off stream is picked up once where it stopped, then waits for play" {
+test "a cut off stream is picked up once where it stopped, then passed over" {
     let s = playing(0)
     resolve(mut s, "vid1")
     tick(mut s, .Playing, 50_000)
@@ -149,11 +159,8 @@ test "a cut off stream is picked up once where it stopped, then waits for play" 
     resolve(mut s, "vid1")
     assert s.orders.len() == 2 && s.orders[1] == Order.SeekMs(50_000)
     tick(mut s, .Failed, 50_000)
-    assert s.play.status == .Failed && !s.stream_cache.contains("vid1")
-    s.asks = []
-    on(mut s, .TogglePlay)
-    assert s.asks[0] is .ResolveAndPlay { .. }
-    assert s.play.pos_ms == 50_000
+    assert !s.stream_cache.contains("vid1") && s.play.track == .Some(1u32)
+    assert s.asks.contains(.ResolveAndPlay { track_idx: 1, video_id: "vid2" })
 }
 
 test "a cut off stream resumes from where the player was, not from the last time that was told" {
@@ -240,12 +247,12 @@ test "the song that waits is asked again even when its lost prefetch is no longe
     assert s.asks.is_empty()
 }
 
-test "a failed foreground song that was also being prefetched can be prefetched later" {
+test "a failed foreground song that was also being prefetched is passed over and its prefetch dropped" {
     let s = playing(0)
     prefetch_upcoming(mut s)
     on(mut s, .Next)
     on(mut s, .StreamFailed { track_idx: 1, reason: "gone" })
-    assert s.play.trouble == "gone"
+    assert s.play.track == .Some(2u32) && s.play.trouble.is_empty()
     assert s.prefetch_id != "vid2"
 }
 

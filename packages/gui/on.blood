@@ -135,6 +135,7 @@ priv fn start(mut s: State, play: Play) {
         .Toggle => tell_core(mut s, .TogglePlay)
         .Card(card) => play_card(mut s, card)
         .From { key, tracks, at } => play_from(mut s, key, tracks.clone(), at)
+        .One(idx) => tell_core(mut s, .PlayTrack(idx))
         .Nothing => {}
     }
 }

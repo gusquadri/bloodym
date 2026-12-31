@@ -13,7 +13,7 @@ priv fn heard_song() -> State {
 
 test "a broken sound output keeps the link and resumes where it stopped" {
     let s = heard_song()
-    on(mut s, .AudioError { take: s.play.take, pos_ms: 41_500, detail: "no speaker" })
+    on(mut s, .AudioError { take: s.play.take, pos_ms: 41_500, detail: "no speaker", output: true })
     assert s.play.status == .Failed && s.play.trouble == "no speaker"
     assert s.asks.is_empty() && s.orders.is_empty()
     on(mut s, .TogglePlay)
@@ -25,4 +25,49 @@ test "an audio error from an earlier song is ignored" {
     let s = heard_song()
     on(mut s, .AudioError { take: s.play.take - 1, pos_ms: 90_000, detail: "old" })
     assert s.play.status == .Playing && s.play.pos_ms == 40_000 && s.play.trouble.is_empty()
+}
+
+priv fn short_list() -> State {
+    let s = State {}
+    let ids: Vec<u32> = [
+        s.lib.intern(Track { id: "vid1", title: "A", duration_ms: 200_000 }),
+        s.lib.intern(Track { id: "vid2", title: "B", duration_ms: 200_000 }),
+        s.lib.intern(Track { id: "vid3", title: "C", duration_ms: 200_000 }),
+    ]
+    on(mut s, .PlayListAt { tracks: ids, at: 0 })
+    s.asks = []
+    s
+}
+
+test "a song that cannot be decoded is passed over for the next one" {
+    let s = short_list()
+    on(mut s, .StreamResolved { track_idx: 0, video_id: "vid1", info: StreamInfo { url: "link", expires_at_s: 600 } })
+    on(mut s, .AudioTick { take: s.play.take, status: .Playing, pos_ms: 1_000, dur_ms: 200_000 })
+    on(mut s, .AudioError { take: s.play.take, pos_ms: 2_000, detail: "This song could not be decoded" })
+    assert s.play.track == .Some(1u32) && s.play.status == .Loading
+    assert s.asks.contains(.ResolveAndPlay { track_idx: 1, video_id: "vid2" })
+    assert s.toast == "Skipped a song that would not play" && s.play.trouble.is_empty()
+}
+
+test "a song that will not resolve is passed over at once" {
+    let s = short_list()
+    on(mut s, .StreamFailed { track_idx: 0, reason: "Video unavailable" })
+    assert s.play.track == .Some(1u32) && s.play.trouble.is_empty()
+    assert s.asks.contains(.ResolveAndPlay { track_idx: 1, video_id: "vid2" })
+}
+
+test "three songs that fail in a row stop the queue and say why" {
+    let s = short_list()
+    on(mut s, .StreamFailed { track_idx: 0, reason: "gone 0" })
+    on(mut s, .StreamFailed { track_idx: 1, reason: "gone 1" })
+    on(mut s, .StreamFailed { track_idx: 2, reason: "gone 2" })
+    assert s.play.track == .Some(2u32) && s.play.status == .Failed && s.play.trouble == "gone 2"
+}
+
+test "a song that plays clears the run of failures" {
+    let s = short_list()
+    on(mut s, .StreamFailed { track_idx: 0, reason: "gone 0" })
+    on(mut s, .StreamResolved { track_idx: 1, video_id: "vid2", info: StreamInfo { url: "link2", expires_at_s: 600 } })
+    on(mut s, .AudioTick { take: s.play.take, status: .Playing, pos_ms: 500, dur_ms: 200_000 })
+    assert s.play.fails == 0
 }

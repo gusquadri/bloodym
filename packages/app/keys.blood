@@ -4,6 +4,17 @@ priv fn drop_last(s: str) -> str {
     if s.is_empty() { "" } else { s[0..std.text.prev_grapheme(s, s.len())].clone() }
 }
 
+priv fn drop_word(s: str) -> str {
+    let at = s.len()
+    while at > 0 && s.byte(at - 1) == 32 { at = std.text.prev_grapheme(s, at) }
+    while at > 0 && s.byte(at - 1) != 32 { at = std.text.prev_grapheme(s, at) }
+    s[0..at].clone()
+}
+
+priv fn erases_word(mods: u8) -> bool {
+    (mods & (terminal.MOD_CTRL | terminal.MOD_ALT | terminal.MOD_SUPER)) != 0
+}
+
 priv fn append(s: str, code: u32) -> str {
     let out = std.bytes.Bytes.new()
     out.push_str(s)
@@ -33,7 +44,7 @@ priv fn handle_palette_key(s: core.State, code: u32, mods: u8) -> Option<core.Ms
 
 priv fn handle_palette_edit(text: str, code: u32, mods: u8) -> Option<core.Msg> {
     if code == terminal.KEY_BACKSPACE {
-        return .Some(.PaletteInput(drop_last(text)))
+        return .Some(.PaletteInput(if erases_word(mods) { drop_word(text) } else { drop_last(text) }))
     }
     if types_text(code, mods) {
         return .Some(.PaletteInput(append(text, code)))
@@ -45,7 +56,7 @@ priv fn handle_search_key(s: core.State, code: u32, mods: u8) -> Option<core.Msg
     if code == terminal.KEY_ESCAPE { return .Some(.CloseOverlay) }
     if code == terminal.KEY_ENTER { return .Some(.SubmitSearch(s.query.clone())) }
     if code == terminal.KEY_BACKSPACE {
-        return .Some(.SearchInput(drop_last(s.query)))
+        return .Some(.SearchInput(if erases_word(mods) { drop_word(s.query) } else { drop_last(s.query) }))
     }
     if types_text(code, mods) {
         return .Some(.SearchInput(append(s.query, code)))

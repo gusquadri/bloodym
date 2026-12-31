@@ -57,7 +57,7 @@ fn draw_song(mut v: ui.View<Msg>, look: Covers, s: State, rows: Vec<u32>, i: u64
     let over = v.hover_within(v.id_at("song", i))
     let playing = s.core.play.track == .Some(idx)
     let picked = s.picked && s.core.selected == i
-    let play = if playing { Play.Toggle } else { Play.From { key: s.page_key(), tracks: rows.clone(), at: i } }
+    let play = if playing { Play.Toggle } else if s.core.page == .Search { Play.One(idx) } else { Play.From { key: s.page_key(), tracks: rows.clone(), at: i } }
     v.row_at("song", i, ui.Box { h: px(ROW), pad: ui.Insets.xy(20.0, 1.0) }) { v =>
         let st = ui.Style { radius: 8.0, bg: .Some(white(if picked { 0.13 } else if over { 0.06 } else { 0.0 })) }
         v.row("r", ui.Box { h: .Fill, gap: 14.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0), style: v.style(st) }) { v =>
