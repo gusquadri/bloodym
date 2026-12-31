@@ -182,3 +182,19 @@ test "modified backspace removes trailing space and one word" {
     assert backspace("", terminal.MOD_ALT) == ""
     assert backspace("cafe\u{301}", 0) == "caf"
 }
+
+test "modified backspace deletes a word in the search box and in the palette" {
+    let s = core.State {}
+    core.on(mut s, .OpenSearch)
+    for mods in [terminal.MOD_CTRL, terminal.MOD_ALT] {
+        s.query = "clair de lune"
+        press(mut s, terminal.KEY_BACKSPACE, mods)
+        assert s.query == "clair de "
+    }
+    press(mut s, terminal.KEY_BACKSPACE, 0)
+    assert s.query == "clair de"
+    core.on(mut s, .OpenPalette)
+    core.on(mut s, .PaletteInput("paper lanterns"))
+    press(mut s, terminal.KEY_BACKSPACE, terminal.MOD_CTRL)
+    assert s.palette is .Some(p) && p.text == "paper "
+}

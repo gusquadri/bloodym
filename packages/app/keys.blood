@@ -1,18 +1,20 @@
 namespace bloodym
 
-priv fn backspace(s: str, mods: u8) -> str {
-    if (mods & (terminal.MOD_CTRL | terminal.MOD_ALT)) != 0 {
-        let end = s.len()
-        let in_word = false
-        while end > 0 {
-            let at = std.text.prev_grapheme(s, end)
-            let space = s[at..end].trim().is_empty()
-            if space && in_word { break }
-            if !space { in_word = true }
-            end = at
-        }
-        return s[0..end].clone()
+priv fn drop_word(s: str) -> str {
+    let end = s.len()
+    let in_word = false
+    while end > 0 {
+        let at = std.text.prev_grapheme(s, end)
+        let space = s[at..end].trim().is_empty()
+        if space && in_word { break }
+        if !space { in_word = true }
+        end = at
     }
+    s[0..end].clone()
+}
+
+priv fn backspace(s: str, mods: u8) -> str {
+    if (mods & (terminal.MOD_CTRL | terminal.MOD_ALT)) != 0 { return drop_word(s) }
     if s.is_empty() { "" } else { s[0..std.text.prev_grapheme(s, s.len())].clone() }
 }
 
