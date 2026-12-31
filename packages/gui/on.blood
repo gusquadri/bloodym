@@ -149,6 +149,7 @@ priv fn play_from(mut s: State, key: str, move tracks: Vec<u32>, at: u64) {
     if tracks.is_empty() { return }
     s.pending = ""
     s.from = key.clone()
+    s.errands.push(.Core(.KeepMix { id: key.clone() }))
     tell_core(mut s, .PlayListAt { tracks, at })
 }
 
@@ -161,8 +162,8 @@ priv fn feed_queue(mut s: State, msg: core.Msg) {
 }
 
 priv fn queue_more(mut s: State, tracks: Vec<core.Track>) {
-    s.core.queue.extend([s.core.lib.intern(t.clone()) for t in tracks])
-    core.prefetch_upcoming(mut s.core)
+    let ids = [s.core.lib.intern(t.clone()) for t in tracks]
+    core.feed_queue(mut s.core, ids)
     core.prepare_ahead(mut s.core)
 }
 

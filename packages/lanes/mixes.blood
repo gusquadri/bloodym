@@ -9,6 +9,7 @@ struct Rest { id: str, next: str, tried: bool = false }
 pub struct MixDesk {
     pub account: innertube.Account = innertube.Account {}
     pub dir: str = ""
+    kept: str = ""
     rest: Vec<Rest> = []
     cached: Map<str, innertube.SongPage> = Map.new()
 }
@@ -22,9 +23,13 @@ pub fn MixDesk.seat(mut d: MixDesk, account: innertube.Account) {
     d.rest = []
 }
 
+pub fn MixDesk.keep(mut d: MixDesk, id: str) { d.kept = id.clone() }
+
+priv fn MixDesk.has_room(d: MixDesk, rest: Vec<Rest>, id: str) -> bool { rest.len() < RESTS_MOST || id == d.kept }
+
 priv fn MixDesk.owe(mut d: MixDesk, id: str, next: str, tried: bool) {
     let rest: Vec<Rest> = if next.is_empty() { [] } else { [Rest { id: id.clone(), next: next.clone(), tried }] }
-    for x in d.rest { if x.id != id && rest.len() < RESTS_MOST { rest.push(Rest { id: x.id.clone(), next: x.next.clone(), tried: x.tried }) } }
+    for x in d.rest { if x.id != id && d.has_room(rest, x.id) { rest.push(Rest { id: x.id.clone(), next: x.next.clone(), tried: x.tried }) } }
     d.rest = move rest
 }
 

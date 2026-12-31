@@ -51,7 +51,7 @@ pub fn Lanes.close(l: Lanes) {
 pub fn Lanes.take(l: Lanes, move call: Call) {
     if call is .Core(ask) && l.streams.takes(ask) { return }
     if call is .Core(.FetchLyrics { .. }) { let _ = l.words.try_send(move call); return }
-    if call is .Core(.Search { .. }) | .Mix { .. } { let _ = l.fast.try_send(move call); return }
+    if call is .Core(.Search { .. }) | .Core(.KeepMix { .. }) | .Mix { .. } { let _ = l.fast.try_send(move call); return }
     let _ = l.library.try_send(move call)
 }
 

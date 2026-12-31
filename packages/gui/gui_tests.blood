@@ -1348,3 +1348,20 @@ test "liked songs that load while they play join the queue, and shuffle starts a
     on(mut s, .Press { spot: "row", play: .From { key: "x", tracks: many, at: 7 } }, mut ui.Cmds.new<Msg>())
     assert s.core.now_id() == "m7"
 }
+
+test "a list that ran out goes on when its next page arrives, be it a playlist or the liked songs" {
+    for name in ["PL1", LIKED] {
+        let key = name.clone()
+        let s = State {}
+        core.on(mut s.core, .AccountChanged(.In))
+        let first = s.core.lib.intern(core.Track { id: "a" })
+        on(mut s, .Press { spot: "hero", play: .All { key: key.clone(), tracks: [first] } }, mut ui.Cmds.new<Msg>())
+        hear(mut s, .StreamResolved { track_idx: first, video_id: "a", info: core.StreamInfo { url: "u" } })
+        for status in [core.PlayStatus.Playing, .Ended] { hear(mut s, .AudioTick { take: s.core.play.take, status, pos_ms: 1_000, dur_ms: 2_000 }) }
+        assert s.core.play.status == .Stopped
+        let tracks: Vec<core.Track> = [core.Track { id: "b" }, core.Track { id: "c" }]
+        hear(mut s, if key == LIKED { .LikesLoaded { tracks: tracks.clone(), start: false, done: true } } else { .MixMore { id: key.clone(), tracks: tracks.clone() } })
+        assert s.core.now_id() == "b" && s.core.play.status == .Loading && s.core.queue.lines() == 1
+        assert s.errands.contains(.Core(.ResolveAndPlay { track_idx: s.core.play.track ?? 0, video_id: "b" }))
+    }
+}

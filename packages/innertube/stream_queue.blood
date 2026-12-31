@@ -96,7 +96,7 @@ priv fn failure(id: str, track: Option<u32>, e: Error) -> Vec<core.Msg> {
     let .Some(track_idx) = track else { return [.PrefetchFailed(id.clone())] }
     match e {
         .Cancelled => []
-        .Unplayable { .. } | .Account { .. } => [.SongGone { track_idx, reason: e.message() }]
+        .Unplayable { .. } => [.SongGone { track_idx, reason: e.message() }]
         _ => [.StreamFailed { track_idx, reason: e.message() }]
     }
 }

@@ -324,7 +324,9 @@ priv fn cycle_repeat(mut s: State) {
 
 priv fn play_at_page_index(mut s: State, idx: u64) {
     play_list_at(mut s, s.visible_tracks(), idx)
-    if s.page == .Mix && !s.lib.mix.tracks.is_empty() { s.queue_from = s.lib.mix.card.id.clone() }
+    if s.page != .Mix || s.lib.mix.tracks.is_empty() { return }
+    s.queue_from = s.lib.mix.card.id.clone()
+    s.asks.push(.KeepMix { id: s.queue_from.clone() })
 }
 
 priv fn on_likes_and_search(mut s: State, move msg: Msg) {
@@ -436,8 +438,17 @@ priv fn on_next_loaded(mut s: State, video_id: str, move tracks: Vec<Track>) {
     let ids: Vec<u32> = []
     for t in move tracks { ids.push(s.lib.intern(move t)) }
     s.queue.append_radio(ids)
+    go_on(mut s)
+}
+
+priv fn go_on(mut s: State) {
     if s.play.starved && s.queue.lines() > 0 { return step_queue(mut s, true, true) }
     prefetch_upcoming(mut s)
+}
+
+pub fn feed_queue(mut s: State, ids: Vec<u32>) {
+    s.queue.extend(ids)
+    go_on(mut s)
 }
 
 priv const RADIO_AT: u64 = 5

@@ -12,6 +12,7 @@ pub enum Ask {
     LoadLikes { fresh: bool },
     Rate { video_id: str, liked: bool },
     EnterChannel { page_id: str },
+    KeepMix { id: str },
 }
 
 @derive(Eq)

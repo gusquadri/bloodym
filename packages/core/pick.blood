@@ -83,6 +83,5 @@ priv fn on_mix_more(mut s: State, id: str, move tracks: Vec<Track>) {
     for t in move tracks { ids.push(s.lib.intern(move t)) }
     if s.lib.mix.card.id == id { for idx in ids { s.lib.mix.tracks.push(idx) } }
     if s.queue_from != id { return }
-    s.queue.extend(ids)
-    prefetch_upcoming(mut s)
+    feed_queue(mut s, ids)
 }

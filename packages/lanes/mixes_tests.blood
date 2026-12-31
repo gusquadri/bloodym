@@ -49,6 +49,18 @@ test "only the last few playlists that were opened keep loading, and none for an
     }
 }
 
+test "the playlist that plays keeps loading however many are opened after it" {
+    provide { std.sys.Host, http.Client.Stub(.empty()) } {
+        let desk = MixDesk {}
+        for id in ["A", "B", "C", "D", "E", "F"] {
+            replies(page_of(["$id-1"], "$id-2"))
+            let _ = desk.open(id)
+            if id == "A" { desk.keep(id) }
+        }
+        assert [r.id.clone() for r in desk.rest] == ["F", "E", "D", "C", "A"]
+    }
+}
+
 test "a page that does not arrive is asked for once more before the playlist is told to be cut" {
     provide { std.sys.Host, http.Client.Stub(.empty()) } {
         let desk = MixDesk {}

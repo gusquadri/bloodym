@@ -37,6 +37,25 @@ test "music goes on after the last song once the similar ones arrive late" {
     assert s.now_id() == "r1" && s.play.status == .Loading && s.queue.lines() == 1
 }
 
+priv fn play_out(mut s: State) {
+    on(mut s, .StreamResolved { track_idx: s.play.track ?? 0, video_id: s.now_id(), info: StreamInfo { url: "u" } })
+    on(mut s, .AudioTick { take: s.play.take, status: .Playing, pos_ms: 1_000, dur_ms: 2_000 })
+    on(mut s, .AudioTick { take: s.play.take, status: .Ended, pos_ms: 2_000, dur_ms: 2_000 })
+}
+
+test "a list whose next page comes after its last song goes on with that page" {
+    let s = State {}
+    on(mut s, .OpenCard(Card { id: "PL1" }))
+    on(mut s, .MixLoaded { id: "PL1", tracks: songs(["a"]) })
+    on(mut s, .PlayIndexInPage(0))
+    play_out(mut s)
+    assert s.play.status == .Stopped
+    on(mut s, .MixMore { id: "PL1", tracks: songs(["b", "c", "d", "e", "f"]) })
+    assert s.now_id() == "b" && s.play.status == .Loading && s.queue.lines() == 4
+    on(mut s, .NextLoaded { video_id: "a", tracks: songs(["a", "r1"]) })
+    assert s.now_id() == "b" && s.queue.lines() == 4
+}
+
 test "an empty answer or none at all ends the list quietly, with one question for each song" {
     let s = playing_list(2, 0)
     on(mut s, .NextLoaded { video_id: "s0", tracks: [] })

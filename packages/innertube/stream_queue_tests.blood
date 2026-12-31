@@ -185,3 +185,10 @@ test "stream lanes share one visitor id across now and ahead" {
         assert visitor_reqs.len() == 1 && ahead_desk.guest == "g1"
     }
 }
+
+test "only a song that is not available is passed over, any other trouble stops at it" {
+    assert failure("v1", .Some(1), .Unplayable { detail: "" })[0] is .SongGone { .. }
+    for e in [Error.Account { detail: "status 403" }, .Http { detail: "" }, .Offline { detail: "" }, .Changed { part: "" }, .Refused, .TimedOut] {
+        assert failure("v1", .Some(1), e)[0] is .StreamFailed { reason, .. } && reason == e.message()
+    }
+}
