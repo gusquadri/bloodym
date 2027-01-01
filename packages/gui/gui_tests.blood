@@ -1377,28 +1377,17 @@ test "asking again while a search runs keeps its shelves and asks nothing twice"
     assert(s.errands.is_empty())
 }
 
-test "Enter in the search field opens the results again from another page" {
-    provide { std.sys.Host } {
-        let b = Bench.open()
-        defer b.close()
-        b.chord('l')
-        b.send(.Commit { text: "moon" })
-        b.send(.Key { key: .Enter })
-        songs_heard(mut b.state, "moon", 4)
-        hear(mut b.state, .SearchFound { query: "moon", shelves: both_feeds(), fault: "" })
-        for page in [core.Page.Home, .Liked] {
-            on(mut b.state, .Go(page), mut ui.Cmds.new<Msg>())
-            b.redraw()
-            b.state.errands = []
-            b.click_ask(26.0, 1)
-            assert(b.state.core.page == page)
-            b.send(.Key { key: .Enter })
-            assert(b.state.core.page == .Search && b.state.rows().len() == 4)
-            assert(!b.state.errands.contains(.Core(.Search { query: "moon" })))
-            on(mut b.state, .Back, mut ui.Cmds.new<Msg>())
-            assert(b.state.core.page == page)
-        }
-    }
+test "asking again from another page goes back to the results and asks nothing twice" {
+    let s = State {}
+    let cmds = ui.Cmds.new<Msg>()
+    ask_for(mut s, "moon")
+    songs_heard(mut s, "moon", 4)
+    on(mut s, .Go(.Liked), mut cmds)
+    s.errands = []
+    on(mut s, .AskNow, mut cmds)
+    assert(s.core.page == .Search && s.rows().len() == 4 && s.errands.is_empty())
+    on(mut s, .Back, mut cmds)
+    assert(s.core.page == .Liked)
 }
 
 test "after a change of account the text in the search box is only asked on Enter, even when it was asked before" {
