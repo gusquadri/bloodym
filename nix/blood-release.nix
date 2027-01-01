@@ -1,0 +1,19 @@
+{
+  version = "0.0.30";
+  commit = "c28f09053cb2fdabfd3bd6ee6aa8222ad3614309";
+  sourceHash = "sha256-mNEDNGkjpdnr6GSf2+1aE/WUVuHYuYtnAm8KtZ4uTrk=";
+  archives = {
+    x86_64-linux = {
+      asset = "blood-0.0.30-linux-x86_64.tar.gz";
+      hash = "sha256-Y0cJpd89zqC2kirW1IxCbP6SmH8UV8ShPmeKtJFc8as=";
+    };
+    aarch64-linux = {
+      asset = "blood-0.0.30-linux-arm64.tar.gz";
+      hash = "sha256-23VckSod5UFSuhy3vrzAz3JmNWQW308p5lDfO66Wo4c=";
+    };
+    aarch64-darwin = {
+      asset = "blood-0.0.30-macos-arm64.tar.gz";
+      hash = "sha256-MC6PocfN8Vgihw+MRXfrf9H0eW8Gvu26b1RfKsVQB+0=";
+    };
+  };
+}
