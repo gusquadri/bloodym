@@ -261,8 +261,9 @@ priv fn State.asked_well(s: State) -> bool {
 priv fn ask_now(mut s: State) {
     s.ask_rev += 1
     let text = s.ask.value.trim()
-    if text.is_empty() || (text == s.core.query && s.asked_well()) { return }
-    tell_core(mut s, .SubmitSearch(text))
+    if text.is_empty() { return }
+    if text != s.core.query || !s.asked_well() { return tell_core(mut s, .SubmitSearch(text)) }
+    if s.core.page != .Search { go(mut s, .Search) }
 }
 
 priv fn settle_ask(mut s: State, rev: u64) { if rev == s.ask_rev { ask_now(mut s) } }
