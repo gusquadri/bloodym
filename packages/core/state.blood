@@ -142,6 +142,16 @@ pub fn State.current_track(s: State) -> Option<view Track> from { s } {
     s.lib.tracks.get_view(idx.to_u64())
 }
 
+priv fn State.playing_row(s: State, rows: Vec<u32>, idx: u32) -> Option<u64> {
+    if s.queue.place() is .Some(at) && at < rows.len() && rows[at] == idx { return .Some(at) }
+    for i in 0..rows.len() { if rows[i] == idx { return .Some(i) } }
+    .None
+}
+
+pub fn State.plays_row(s: State, rows: Vec<u32>, i: u64) -> bool {
+    s.play.track == .Some(rows[i]) && s.playing_row(rows, rows[i]) == .Some(i)
+}
+
 priv fn collect_home_ids(s: State) -> Vec<u32> {
     let out: Vec<u32> = []
     for sh in s.lib.shelves {

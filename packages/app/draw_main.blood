@@ -61,10 +61,9 @@ priv fn row_colors(is_sel: bool, is_play: bool) -> (ui.tokens.PackedColor, ui.to
     (bg, title_fg, num_fg)
 }
 
-fn draw_track_row(mut v: tui.View<core.Msg>, s: core.State, row_idx: u64, track_idx: u32) {
+fn draw_track_row(mut v: tui.View<core.Msg>, s: core.State, row_idx: u64, track_idx: u32, is_play: bool) {
     let .Some(t) = s.lib.tracks.get_view(track_idx.to_u64()) else { return }
     let is_sel = row_idx == s.selected
-    let is_play = s.play.track == .Some(track_idx)
     let (bg, title_fg, num_fg) = row_colors(is_sel, is_play)
     let num_txt = if is_play { "${status_glyph(s.play.status)} " } else { "${row_idx + 1}" }
     let heart = if s.lib.is_liked(track_idx) { "♥" } else { " " }
@@ -97,7 +96,7 @@ priv fn draw_tracks(mut v: tui.View<core.Msg>, s: core.State, cap: u64) {
     let tracks = s.visible_tracks()
     draw_table_head(mut v)
     let (first, end) = row_window(tracks.len(), s.selected, cap)
-    for i in first..end { draw_track_row(mut v, s, i, tracks[i]) }
+    for i in first..end { draw_track_row(mut v, s, i, tracks[i], s.plays_row(tracks, i)) }
 }
 
 pub fn draw_main(mut v: tui.View<core.Msg>, s: core.State) {

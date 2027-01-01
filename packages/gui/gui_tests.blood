@@ -63,6 +63,23 @@ test "a playlist opens from the library and a row in it plays from there" {
     }
 }
 
+test "pressing the second of two equal rows plays and pours that row alone, and pressing it again pauses" {
+    provide { std.sys.Host } {
+        let b = Bench.open()
+        defer b.close()
+        let song = b.state.core.lib.playlists[0].tracks[0]
+        b.state.core.lib.playlists[0].tracks[1] = song
+        b.click(120.0, b.state.side_top() + SIDE_ROW * 0.5)
+        let rows = b.state.rows()
+        b.click(560.0, 476.0)
+        assert(b.state.core.queue.cursor == 1 && b.state.flow.spot.starts_with("row/1/"))
+        assert(b.state.core.plays_row(rows, 1) && !b.state.core.plays_row(rows, 0))
+        b.state.core.play.status = .Playing
+        b.click(560.0, 476.0)
+        assert(b.state.core.play.status == .Paused && b.state.core.queue.cursor == 1)
+    }
+}
+
 test "the wheel rolls the page over a row, the library and the queue, and stops at their ends" {
     provide { std.sys.Host } {
         let b = Bench.open()
