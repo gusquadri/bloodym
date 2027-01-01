@@ -74,8 +74,10 @@ priv fn start_song_radio(mut s: State, idx: u32) {
     let .Some(t) = s.lib.tracks.get_view(idx.to_u64()) else { return }
     let seed = song_station(t.id)
     let keeps_on = s.play.track == .Some(idx) && s.play.status is .Playing | .Paused | .Loading
+    let place = s.queue.place()
     leave_queue(mut s)
     s.queue.start([idx], 0)
+    if keeps_on { s.queue.places = [place] }
     open_station(mut s, seed)
     if !keeps_on { request_track_play(mut s, idx) }
 }

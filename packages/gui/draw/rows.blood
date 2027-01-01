@@ -32,8 +32,7 @@ priv fn draw_number(mut v: ui.View<Msg>, look: Covers, s: State, i: u64, over: b
     }
 }
 
-priv fn draw_row_art(mut v: ui.View<Msg>, look: Covers, s: State, t: core.Track) {
-    let spot = "row/${t.id}"
+priv fn draw_row_art(mut v: ui.View<Msg>, look: Covers, s: State, spot: str, t: core.Track) {
     if s.flow.spot != spot { return cover(mut v, look, "c", t.cover_url, t.album, 44.0, 4.0) }
     v.stack("art", ui.Box { w: px(44.0), h: px(44.0) }) { v =>
         cover(mut v, look, "c", t.cover_url, t.album, 44.0, 4.0)
@@ -41,8 +40,8 @@ priv fn draw_row_art(mut v: ui.View<Msg>, look: Covers, s: State, t: core.Track)
     }
 }
 
-priv fn draw_name(mut v: ui.View<Msg>, look: Covers, s: State, t: core.Track, playing: bool) {
-    draw_row_art(mut v, look, s, t)
+priv fn draw_name(mut v: ui.View<Msg>, look: Covers, s: State, spot: str, t: core.Track, playing: bool) {
+    draw_row_art(mut v, look, s, spot, t)
     v.col("w", ui.Box { gap: 0.0 }) { v =>
         line(mut v, "t", t.title, .Fill, type_of(16.0, REGULAR, if playing { BRIGHT } else { TEXT }))
         line(mut v, "a", t.artist, .Fill, type_of(14.0, REGULAR, DIM))
@@ -67,15 +66,16 @@ fn draw_song(mut v: ui.View<Msg>, look: Covers, s: State, rows: Vec<u32>, i: u64
     let idx = rows[i]
     let .Some(t) = s.track(idx) else { return }
     let over = v.hover_within(v.id_at("song", i))
-    let playing = s.core.play.track == .Some(idx)
+    let playing = s.core.plays_row(rows, i)
+    let spot = "row/$i/${t.id}"
     let picked = s.picked && s.core.selected == i
     let play = if playing { Play.Toggle } else { s.row_play(rows, i) }
     v.row_at("song", i, ui.Box { h: px(ROW), pad: ui.Insets.xy(20.0, 1.0) }) { v =>
         let st = ui.Style { radius: 8.0, bg: .Some(white(if picked { 0.13 } else if over { 0.06 } else { 0.0 })) }
         v.row("r", ui.Box { h: .Fill, gap: 14.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0), style: v.style(st) }) { v =>
-            v.on_click(.Press { spot: "row/${t.id}", play })
+            v.on_click(.Press { spot: spot.clone(), play })
             draw_number(mut v, look, s, i, over, playing)
-            draw_name(mut v, look, s, t, playing)
+            draw_name(mut v, look, s, spot, t, playing)
             draw_tail(mut v, look, s, idx, t, over)
         }
     }

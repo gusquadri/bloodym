@@ -38,7 +38,7 @@ priv fn draw_line(mut v: tui.View<core.Msg>, s: core.State, line: Line) {
     match line {
         .Gap => v.spacer(.Fill, .Fixed { cells: 1 })
         .Head { title, note } => draw_head(mut v, title, note)
-        .Pick { at, item: .Song(idx) } => draw_track_row(mut v, s, at, idx)
+        .Pick { at, item: .Song(idx) } => draw_track_row(mut v, s, at, idx, s.play.track == .Some(idx))
         .Pick { at, item: .Card(card) } => draw_card_row(mut v, card, at == s.selected)
     }
 }

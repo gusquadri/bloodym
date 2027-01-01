@@ -220,3 +220,45 @@ test "the place in the queue is given up with its last song" {
     on(mut s, .Enqueue(0))
     assert s.line_at() is .None
 }
+
+priv fn rows_lit(s: State, rows: Vec<u32>) -> Vec<u64> { [i for i in 0..rows.len() if s.plays_row(rows, i)] }
+
+test "a song that is in a list more than once plays in one row only, the one it was started from" {
+    let s = listening()
+    let rows: Vec<u32> = [0, 1, 0, 2, 0]
+    on(mut s, .PlayListAt { tracks: rows.clone(), at: 2 })
+    assert rows_lit(s, rows) == [2]
+    on(mut s, .Next)
+    on(mut s, .Next)
+    assert rows_lit(s, rows) == [4]
+    on(mut s, .RadioNow)
+    assert rows_lit(s, rows) == [4]
+    on(mut s, .PlayListAt { tracks: [3, 0], at: 1 })
+    assert rows_lit(s, rows) == [0] && rows_lit(s, [1, 2]).is_empty()
+}
+
+test "the row that plays is still known after the queue was changed or shuffled" {
+    let s = listening()
+    let rows: Vec<u32> = [0, 1, 0, 2, 0]
+    on(mut s, .PlayListAt { tracks: rows.clone(), at: 0 })
+    on(mut s, .PlayNext(3))
+    on(mut s, .DropLine { song: 1, at: 1 })
+    on(mut s, .MoveLine { song: 0, from: 3, to: 0 })
+    on(mut s, .Next)
+    assert rows_lit(s, rows) == [4]
+    on(mut s, .ToggleShuffle)
+    on(mut s, .ToggleShuffle)
+    assert rows_lit(s, rows) == [4]
+    for seed in 1u64..9 {
+        s.queue.shuffle = true
+        s.queue.seed = seed
+        on(mut s, .PlayListAt { tracks: rows.clone(), at: 2 })
+        let seen = rows_lit(s, rows)
+        for _ in 0..4 {
+            on(mut s, .Next)
+            seen.append_cloned(rows_lit(s, rows))
+        }
+        seen.sort()
+        assert seen == [0, 1, 2, 3, 4]
+    }
+}

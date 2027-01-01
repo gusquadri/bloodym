@@ -3,6 +3,7 @@ namespace core
 @derive(Eq, std.Json)
 pub struct Queue {
     pub items: Vec<u32> = []
+    pub places: Vec<Option<u64>> = []
     pub order: Vec<u64> = []
     pub cursor: u64 = 0
     pub active: bool = false
@@ -45,12 +46,15 @@ pub fn Queue.current(q: Queue) -> Option<u32> {
     .Some(q.items[q.order[q.cursor]])
 }
 
+pub fn Queue.place(q: Queue) -> Option<u64> { if q.current() is .None { .None } else { q.places[q.order[q.cursor]] } }
+
 pub fn Queue.start(mut q: Queue, move list: Vec<u32>, at: u64) {
     q.radio = 0
     q.added = 0
     q.pinned = 0
     if list.is_empty() {
         q.items = []
+        q.places = []
         q.order = []
         q.cursor = 0
         q.active = false
@@ -59,6 +63,7 @@ pub fn Queue.start(mut q: Queue, move list: Vec<u32>, at: u64) {
     let idx = if at < list.len() { at } else { 0 }
     q.seed = next_rand(q.seed)
     q.order = make_order(list.len(), q.shuffle, idx, mut q.seed)
+    q.places = [.Some(i) for i in 0..list.len()]
     q.items = move list
     q.cursor = if q.shuffle { 0 } else { idx }
     q.active = true
@@ -82,9 +87,15 @@ priv fn Queue.pass_tail(mut q: Queue) {
 }
 
 priv fn Queue.put_item(mut q: Queue, id: u32, item: u64) {
-    if item >= q.items.len() { return q.items.push(id) }
+    if item >= q.items.len() { return q.push_item(id) }
     for i in 0..q.order.len() { if q.order[i] >= item { q.order[i] += 1 } }
     q.items.insert(item, id) ?? {}
+    q.places.insert(item, .None) ?? {}
+}
+
+priv fn Queue.push_item(mut q: Queue, id: u32) {
+    q.items.push(id)
+    q.places.push(.None)
 }
 
 priv fn Queue.slip_in(mut q: Queue, id: u32, at: u64, item: u64) {
@@ -161,6 +172,7 @@ pub fn Queue.move_line(mut q: Queue, from: u64, to: u64) {
 priv fn Queue.settle_items(mut q: Queue) {
     if q.shuffle { return }
     q.items = [q.items[i] for i in q.order]
+    q.places = [q.places[i] for i in q.order]
     q.order = make_order(q.items.len(), false, 0, mut q.seed)
 }
 
@@ -171,6 +183,7 @@ pub fn Queue.drop_line(mut q: Queue, line: u64) {
     q.count_out(q.part_at(at))
     let item = q.order.try_remove(at) ?? return
     let _ = q.items.try_remove(item)
+    let _ = q.places.try_remove(item)
     for i in 0..q.order.len() { if q.order[i] > item { q.order[i] -= 1 } }
 }
 
@@ -277,7 +290,7 @@ pub fn Queue.append_radio(mut q: Queue, ids: Vec<u32>) {
         if seen.contains(id) { continue }
         seen.insert(id, true)
         let pos = q.items.len()
-        q.items.push(id)
+        q.push_item(id)
         q.order.push(pos)
         q.radio += 1
     }
